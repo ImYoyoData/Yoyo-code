@@ -309,7 +309,11 @@ export async function executeToolCallsForModelStep(
           declarationIndex: persisted.declarationIndex,
           tool: projectedResultToolName.toolName,
           metadata: projectedResultToolName.metadata,
-          state: result.success
+          // 修复原因：原先只看 result.success，Bash 非零退出 / MCP isError 这类
+          // success:true 但 is_error:true 的结果在 UI 上显示成成功，与模型侧不一致。
+          // 可见状态统一取 isError；媒体附件仍只在真正成功时持久化。
+          // 规格：docs/tool-result-part-status-spec.md。
+          state: result.success && !isError
             ? {
                 status: "completed",
                 input: persisted.input,
