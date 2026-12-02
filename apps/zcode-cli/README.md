@@ -138,7 +138,7 @@ For MCP servers, prefer Node's normal package build and `bin` output when target
 
 ## MCP Configuration
 
-zcode reads MCP servers from the main JSON config. The default user config path is `~/.zcode/cli/config.json`; MCP entries live under `mcp.servers`. MCP is enabled by default, so `features.mcp` only needs to be set when you want an explicit on/off switch. The current CLI does not auto-discover standalone `mcp.json` or `.mcp.json` files outside enabled plugins.
+zcode reads MCP servers from the main JSON config. The default user config path is `~/.yoyo-code/cli/config.json` (`~/.zcode/cli/config.json` is read as a legacy fallback); MCP entries live under `mcp.servers`. MCP is enabled by default, so `features.mcp` only needs to be set when you want an explicit on/off switch. The CLI does not auto-discover standalone `mcp.json` or `.mcp.json` files; the desktop MCP settings page additionally reads `.agents/mcp.json` in the workspace.
 
 ```json
 {

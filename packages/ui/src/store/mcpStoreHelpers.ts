@@ -171,8 +171,14 @@ function isSameMcpServerConfig(left: McpServerConfig, right: McpServerConfig): b
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/**
+ * 同名 MCP server 的候选优先级。必须与 CLI 的 `resolveEffectiveMcpServers` 一致：
+ * user 配置覆盖 project 配置（config-factory.ts 的 "user config shadows project config"）。
+ * 修复原因：这里原先 workspace=2 > user=1，设置页刷新时 workspace 版胜出，真实会话却是
+ * user 版胜出，同一个名字在两处指向不同配置。规格：docs/mcp-settings-reliability-spec.md。
+ */
 export function getServerPriority(server: ZCodeMcpServer): number {
-  if (server.scope === "workspace") return 2;
-  if (server.scope === "user") return 1;
+  if (server.scope === "user") return 2;
+  if (server.scope === "workspace") return 1;
   return 0;
 }
