@@ -17,6 +17,7 @@ import {
 import { buildProviderRequestMessages } from "./provider-request-messages.js";
 
 export { buildPostCompactReadStateReminderEntries } from "./compact-post-reminders.js";
+export { buildPostCompactTodoReminderEntries } from "./compact-post-reminders.js";
 export { countCompactPreservedRuntimeMessages } from "./compact-preservation.js";
 export {
   estimateRuntimeEntryTokens,
