@@ -1,7 +1,11 @@
 import { accessSync, constants as fsConstants } from "node:fs";
 import { basename, delimiter, join, win32 } from "node:path";
-import { windowsExecutableCandidates } from "./windows-executable.js";
-import { type ExecutionShellDialect, type ExecutionShellSelection } from "@zcode/contracts";
+import { resolveWindowsComSpec, windowsExecutableCandidates } from "./windows-executable.js";
+import {
+  type ExecutionShellDialect,
+  type ExecutionShellSelection,
+  WINDOWS_CMD_SHELL_DISPLAY_NAME,
+} from "@zcode/contracts";
 
 type PosixShellKind = "bash" | "zsh";
 type ExecutableCheck = (path: string) => boolean;
@@ -169,7 +173,7 @@ function resolveEffectiveWindowsBashShellSelection(
           provider: createWindowsCmdProvider(cmdPath),
           selection: shellSelection({
             dialect: "cmd",
-            displayName: "CMD",
+            displayName: WINDOWS_CMD_SHELL_DISPLAY_NAME,
             id: override.id,
             label: override.label,
             path: cmdPath,
@@ -195,7 +199,23 @@ function resolveEffectiveWindowsBashShellSelection(
     };
   }
 
-  return legacyShellSelection();
+  // 修复原因：这里原来返回 legacy-shell / "system shell"（无 path、无 provider），执行层再另读
+  // ComSpec。实际执行器是 cmd.exe，模型却看到 system shell 加工具名 Bash，按 bash 写命令，cmd 不认
+  // ls、cat、head 等（Windows 冻结重放 36–42% 的下一步出现这类命令）；Guarded 也因 legacy-shell
+  // 一律 unsupported 而不拦危险命令。现在在选择层就定下 ComSpec 上的 CMD，模型、权限、执行读同一份 selection。
+  // 规格：docs/windows-shell-selection-spec.md。
+  const comSpec = resolveWindowsComSpec(options.env);
+  return {
+    provider: createWindowsCmdProvider(comSpec),
+    selection: shellSelection({
+      dialect: "cmd",
+      displayName: WINDOWS_CMD_SHELL_DISPLAY_NAME,
+      id: "auto:cmd",
+      label: WINDOWS_CMD_SHELL_DISPLAY_NAME,
+      path: comSpec,
+      source: "auto-detected",
+    }),
+  };
 }
 
 function resolveEffectivePosixBashShellSelection(
