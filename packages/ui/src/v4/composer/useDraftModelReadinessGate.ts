@@ -11,8 +11,29 @@ type DraftModelReadinessStatus = "checking" | "ready" | "missing" | "check-faile
 
 interface DraftModelReadinessState {
   gateKey: string;
+  /** 状态写入时 gate 是否启用；disabled 时提交的 ready 不是对启用态的检查结果。 */
+  enabled: boolean;
   status: DraftModelReadinessStatus;
   dismissed: boolean;
+}
+
+function initialReadinessStatus(enabled: boolean): DraftModelReadinessStatus {
+  return enabled ? "checking" : "ready";
+}
+
+/**
+ * 状态只在 gateKey 与 enabled 都相同才可沿用：disabled 时提交的 ready 不是对启用态的检查结果。
+ * 从任务视图切到同 workspace 草稿时 gateKey 不变，若沿用旧 ready，首帧会误放行预热，
+ * 随后 effect 改为 checking 又把它 retire 掉（上游 issue draft-session-prewarm-legacy/01）。
+ */
+export function resolveEffectiveDraftModelReadinessState(
+  state: DraftModelReadinessState,
+  gateKey: string,
+  enabled: boolean,
+): DraftModelReadinessState {
+  return state.gateKey === gateKey && state.enabled === enabled
+    ? state
+    : { gateKey, enabled, status: initialReadinessStatus(enabled), dismissed: false };
 }
 
 interface DraftModelReadinessGate {
@@ -53,7 +74,8 @@ export function useDraftModelReadinessGate(params: {
   const gateKey = `${workspaceKey}\u0000${displayProvider}`;
   const [state, setState] = useState<DraftModelReadinessState>(() => ({
     gateKey,
-    status: enabled ? "checking" : "ready",
+    enabled,
+    status: initialReadinessStatus(enabled),
     dismissed: false,
   }));
 
@@ -61,6 +83,7 @@ export function useDraftModelReadinessGate(params: {
     (status: DraftModelReadinessStatus, options: { revealMissing?: boolean } = {}) => {
       setState((current) => ({
         gateKey,
+        enabled,
         status,
         dismissed:
           status === "missing"
@@ -72,7 +95,7 @@ export function useDraftModelReadinessGate(params: {
             : false,
       }));
     },
-    [gateKey],
+    [enabled, gateKey],
   );
 
   useEffect(() => {
@@ -121,10 +144,7 @@ export function useDraftModelReadinessGate(params: {
     };
   }, [commitStatus, enabled, modelSelectionService, workspaceKey]);
 
-  const effectiveState: DraftModelReadinessState =
-    state.gateKey === gateKey
-      ? state
-      : { gateKey, status: enabled ? "checking" : "ready", dismissed: false };
+  const effectiveState = resolveEffectiveDraftModelReadinessState(state, gateKey, enabled);
 
   const markProviderNotReady = useCallback(() => {
     commitStatus("missing", { revealMissing: true });
@@ -166,11 +186,11 @@ export function useDraftModelReadinessGate(params: {
 
   const dismissError = useCallback(() => {
     setState((current) =>
-      current.gateKey === gateKey && current.status === "missing"
+      current.gateKey === gateKey && current.enabled === enabled && current.status === "missing"
         ? { ...current, dismissed: true }
         : current,
     );
-  }, [gateKey]);
+  }, [enabled, gateKey]);
 
   return {
     agentStartupAllowed:
