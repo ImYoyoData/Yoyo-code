@@ -714,6 +714,9 @@ export function MentionPlugin({
       sections={panelSections}
       emptyText={panelEmptyText}
       selectedIndex={selectedIndex}
+      // 查询变化时即使选中序号不变也重新定位（重新输入关键字回到开头）；
+      // 同一结果的后台刷新不会改变这个签名，面板不再被拉回选中项。
+      selectionScope={activeSignature}
       hasActiveQuery={hasActiveQuery}
       onSelect={selectOption}
     />,
