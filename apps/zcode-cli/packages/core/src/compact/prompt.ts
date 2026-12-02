@@ -116,15 +116,20 @@ export function buildCompactPrompt(customInstructions: string | undefined): stri
   return `${NO_TOOLS_PREAMBLE}${BASE_COMPACT_PROMPT}${customInstructionBlock}${NO_TOOLS_TRAILER}`;
 }
 
+const ANALYSIS_BLOCK = /<analysis>[\s\S]*?<\/analysis>/;
+const SUMMARY_BLOCK = /<summary>([\s\S]*?)<\/summary>/;
+
 export function formatCompactSummary(text: string | undefined): string {
   let formatted = text?.trim() ?? "";
   if (!formatted) return "";
 
-  formatted = formatted.replace(/<analysis>[\s\S]*?<\/analysis>/, "");
-  const summaryMatch = formatted.match(/<summary>([\s\S]*?)<\/summary>/);
+  formatted = formatted.replace(ANALYSIS_BLOCK, "");
+  const summaryMatch = formatted.match(SUMMARY_BLOCK);
   if (summaryMatch) {
     const summary = summaryMatch[1] || "";
-    formatted = formatted.replace(/<summary>[\s\S]*?<\/summary>/, `Summary:\n${summary.trim()}`);
+    // 修复原因：替换串是模板字符串时，摘要里的 $' $$ $& 会被当成替换语法，文本被改写。
+    // 用回调返回替换文本，内容原样保留。规格：docs/compact-summary-text-spec.md。
+    formatted = formatted.replace(SUMMARY_BLOCK, () => `Summary:\n${summary.trim()}`);
   }
 
   return formatted.replace(/\n\n+/g, "\n\n").trim();
