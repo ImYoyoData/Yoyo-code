@@ -960,12 +960,29 @@ function isHttpStatusCode(value: number): boolean {
   return Number.isInteger(value) && value >= 100 && value <= 599;
 }
 
+/**
+ * 上游业务码只可能是数字或短标识符（3007、1113、insufficient_quota 等）。
+ *
+ * 曾出现的问题：某个上游在 HTTP 499 响应体里带了 `code` 字段，内容是一段多行脚本，
+ * 原先只要是非空字符串就当作 providerCode，于是报错详情显示成 `provider_code=<整段脚本>`，
+ * 还会因为"非零码"被误判成业务错误。这里统一按码值形状过滤，不像码值的当作没有码，
+ * 让错误回到按 HTTP 状态码分类的通用路径。规格：docs/provider-code-shape-spec.md。
+ */
+const PROVIDER_CODE_SHAPE = /^[A-Za-z0-9_.:-]{1,64}$/;
+
+export function isProviderCodeShaped(value: string): boolean {
+  return PROVIDER_CODE_SHAPE.test(value);
+}
+
 function toProviderCode(value: unknown): ProviderCode | undefined {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
   }
   if (typeof value === "string" && value.trim().length > 0) {
     const normalized = value.trim();
+    if (!isProviderCodeShaped(normalized)) {
+      return undefined;
+    }
     return normalized.toUpperCase() === PROVIDER_BUSINESS_ERROR_WRAPPER_CODE
       ? undefined
       : normalized;
