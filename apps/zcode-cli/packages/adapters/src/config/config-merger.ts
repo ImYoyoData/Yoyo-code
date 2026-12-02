@@ -48,12 +48,24 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
     // 生效规则，另行决定。规格：docs/project-config-safety-spec.md。
     const previousSkillOverrides = result.skillOverrides;
     const previousCommandOverrides = result.commandOverrides;
+    // Object.assign 后 result.X 已是本层值，展开 result.X 等于丢弃低优先级层的其它键；
+    // 这些字段按键合并是修复，必须先取到合并前的低优先级值。
+    const previousModelStream = result.modelStream;
+    const previousFeatures = result.features;
+    const previousMemory = result.memory;
+    const previousSkills = result.skills;
+    const previousLogging = result.logging;
+    const previousToolConcurrency = result.toolConcurrency;
+    const previousModelAnomalyGuard = result.modelAnomalyGuard;
+    const previousUi = result.ui;
     Object.assign(result, config);
 
     // Deep merge nested objects
     if (config.modelStream) {
-      result.modelStream = { ...result.modelStream, ...config.modelStream };
+      result.modelStream = { ...previousModelStream, ...config.modelStream };
     }
+    // permission / storage / network 按上游 needs-triage 保留整层替换：
+    // 按键合并会改变权限与存储的生效规则，需产品安全决策后再改。
     if (config.permission) {
       result.permission = { ...result.permission, ...config.permission };
     }
@@ -64,10 +76,10 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
       result.network = { ...result.network, ...config.network };
     }
     if (config.features) {
-      result.features = { ...result.features, ...config.features };
+      result.features = { ...previousFeatures, ...config.features };
     }
     if (config.memory) {
-      result.memory = { ...result.memory, ...config.memory };
+      result.memory = { ...previousMemory, ...config.memory };
     }
     if (config.mcp) {
       result.mcp = {
@@ -120,7 +132,7 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
     }
     if (config.skills) {
       result.skills = {
-        ...result.skills,
+        ...previousSkills,
         ...config.skills,
       };
     }
@@ -137,14 +149,14 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
       };
     }
     if (config.logging) {
-      result.logging = { ...result.logging, ...config.logging };
+      result.logging = { ...previousLogging, ...config.logging };
     }
     if (config.toolConcurrency) {
-      result.toolConcurrency = { ...result.toolConcurrency, ...config.toolConcurrency };
+      result.toolConcurrency = { ...previousToolConcurrency, ...config.toolConcurrency };
     }
     if (config.modelAnomalyGuard) {
       result.modelAnomalyGuard = {
-        ...result.modelAnomalyGuard,
+        ...previousModelAnomalyGuard,
         ...config.modelAnomalyGuard,
       };
     }
@@ -152,7 +164,7 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
       result.hooks = mergeHooksConfig(previousHooks, config.hooks);
     }
     if (config.ui) {
-      result.ui = { ...result.ui, ...config.ui };
+      result.ui = { ...previousUi, ...config.ui };
     }
   }
 
