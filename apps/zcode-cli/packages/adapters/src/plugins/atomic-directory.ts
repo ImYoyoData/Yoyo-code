@@ -141,9 +141,13 @@ function resolveLiveAtomicReadPath(
   ) {
     return targetPath;
   }
+  // 修复原因：原先优先返回 backup。目标路径在 rename(staging, target) 之后已经是完整
+  // 新版本，而 backup 会在 finalize 时被删除——插件发现从 backup 读到的执行根随后消失。
+  // 目标路径只会由原子 rename 创建，命中即完整，优先返回它；只有目标缺失时才回落到
+  // backup（异常中断的恢复路径）。规格：docs/plugin-install-execution-root-spec.md。
+  if (existsSync(targetPath)) return targetPath;
   if (existsSync(backupPath)) return backupPath;
-  if (transaction.hadTarget && existsSync(targetPath)) return targetPath;
-  return backupPath;
+  return targetPath;
 }
 
 function isAtomicTransactionOwnerAlive(transaction: AtomicTransactionRecordV2): boolean {
