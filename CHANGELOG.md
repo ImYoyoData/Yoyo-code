@@ -3,6 +3,34 @@
 本文件由 `scripts/release/prepare-release.mjs` 自动维护：每次发布在标题下方插入一条双语条目。
 This file is maintained by the release workflow; each release prepends a bilingual entry.
 
+## v3.22.1 — 2026-12-02
+
+## 中文
+
+版本 **v3.22.1**（2026-12-02）
+
+### 问题修复
+
+- Windows zip 解压改用系统 bsdtar，修复 PS7 下发布构建失败
+  - _EN:_
+    - Extract Windows zip archives with the built-in bsdtar instead of PowerShell
+
+
+## English
+
+Release **v3.22.1** (2026-12-02)
+
+### Fixes
+
+- Extract Windows zip archives with the built-in bsdtar instead of PowerShell
+  - _中文：_
+    - Windows zip 解压改用系统 bsdtar，修复 PS7 下发布构建失败
+
+
+---
+
+提交对照 / Full diff: https://github.com/ImYoyoData/Yoyo-code/compare/v3.22.0...v3.22.1
+
 ## v3.22.0 — 2026-12-02
 
 ## 中文
