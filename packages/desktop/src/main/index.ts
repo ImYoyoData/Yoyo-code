@@ -1,5 +1,6 @@
 import { createLocalTtftExporter } from "./localTtftExporter.js";
 /* eslint-disable max-lines */
+import { createCrashRestartGuard } from "./desktopCrashRestart.js";
 import "./desktopEarlyDataBaseDirBootstrap.js";
 import "./desktopEarlyChromiumHardwareAccelerationBootstrap.js";
 import { powerMonitor, powerSaveBlocker } from "electron";
@@ -190,6 +191,7 @@ import {
 } from "./desktopRemoteUsageArmsTelemetry.js";
 import { resolveCanonicalWslTarget } from "./desktopWslTargetResolver.js";
 import {
+  isMainApplicationWindowWebContents,
   listRegisteredHostAgentProcessIds,
   setBrowserUseGuestWebContentsIdsProvider,
 } from "./resourceManagerWindow.js";
@@ -2170,6 +2172,39 @@ app.whenReady().then(async () => {
   }
 });
 
+// 主业务窗口 renderer 崩溃时的重启出口。全应用最多弹一次；正常退出、killed+0 与
+// 退出流程中都不提示。规格：docs/crash-restart-spec.md。
+const handleRendererCrash = createCrashRestartGuard({
+  isAppQuitting: () => hasPreparedAppQuit || forceQuitRef.current,
+  logger,
+  resolveParentWindow: () => {
+    const focused = BrowserWindow.getFocusedWindow();
+    return focused && !focused.isDestroyed()
+      ? focused
+      : (getApplicationWindowsExcludingCuaIndicator()[0] ?? null);
+  },
+  showDialog: async (parent) => {
+    const isZh = currentApplicationLocale === "zh-CN";
+    const dialogOptions = {
+      type: "error" as const,
+      buttons: isZh ? ["重启应用", "稍后"] : ["Restart app", "Later"],
+      defaultId: 0,
+      cancelId: 1,
+      title: isZh ? "应用异常退出" : "App crashed",
+      message: isZh ? "应用界面已停止运行。" : "The app window stopped working.",
+      detail: isZh
+        ? "重启会以原启动参数重新打开应用，尚未保存的内容可能丢失。"
+        : "Restart reopens the app with the same launch arguments. Unsaved work may be lost.",
+      icon: nativeImage.createFromPath(iconPath),
+    };
+    const { response } =
+      parent && !parent.isDestroyed()
+        ? await dialog.showMessageBox(parent, dialogOptions)
+        : await dialog.showMessageBox(dialogOptions);
+    return { restart: response === 0 };
+  },
+});
+
 app.on("browser-window-created", (_, win) => {
   const windowWebContentsId = win.webContents.id;
   win.on("closed", () => {
@@ -2190,8 +2225,11 @@ app.on("browser-window-created", (_, win) => {
   });
   // 渲染进程崩溃但窗口存活时 closed 不会触发，崩溃路径同样按 owner 复位
   // （owner 不匹配时天然幂等）。
-  win.webContents.on("render-process-gone", () => {
+  win.webContents.on("render-process-gone", (_event, details) => {
     resetShortcutRecordingForWebContents(windowWebContentsId);
+    // 只监听主业务窗口：网页 guest、资源管理器、录屏窗口各自有自己的 webContents。
+    if (!isMainApplicationWindowWebContents(windowWebContentsId)) return;
+    handleRendererCrash(details);
   });
 });
 app.on("window-all-closed", () => {

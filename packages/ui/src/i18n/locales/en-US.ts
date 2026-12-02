@@ -1281,6 +1281,8 @@ const enUS: Record<string, string> = {
     "The page error was caught, so the app does not need to fall back to a blank screen. Try again first, and refresh the app if the issue keeps happening.",
   "appError.retry": "Try again",
   "appError.reload": "Reload app",
+  "appError.restart": "Restart app",
+  "appError.restartHint": "Restarting discards any unsaved work.",
   "appError.hint": "Diagnostic details have been recorded to help investigation.",
   "appError.details": "View component stack",
   "appError.unknown": "Unknown error",

@@ -1192,6 +1192,8 @@ const zhCN: Record<string, string> = {
     "刚才的页面错误已经被拦住了，所以不会直接白屏。你可以先重试；如果问题持续，再刷新应用恢复界面。",
   "appError.retry": "重试",
   "appError.reload": "刷新应用",
+  "appError.restart": "重启应用",
+  "appError.restartHint": "重启会丢失尚未保存的内容。",
   "appError.hint": "错误详情已记录到诊断日志里，方便继续排查。",
   "appError.details": "查看组件堆栈",
   "appError.unknown": "未知错误",
