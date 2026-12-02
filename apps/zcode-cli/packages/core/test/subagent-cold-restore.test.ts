@@ -82,7 +82,7 @@ function sendMessage(port: ReturnType<typeof createExploreSubagentPort>) {
 }
 
 test("metadata status completed：冷恢复并进入后台 resume", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("completed");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   await writeMetadata(agentDir, outputFile, { status: "completed" });
   const registry = new InMemoryRuntimeTaskRegistry();
 
@@ -96,7 +96,7 @@ test("metadata status completed：冷恢复并进入后台 resume", async () => 
 });
 
 test("metadata status stopped 映射为 killed（以 registry 中恢复任务为准）", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("stopped");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   // profile 不存在，resume 会在 profile 查找处失败，留下冷恢复注册的原终态 snapshot。
   await writeMetadata(agentDir, outputFile, {
     profileId: "missing-profile",
@@ -116,7 +116,7 @@ test("metadata status stopped 映射为 killed（以 registry 中恢复任务为
 });
 
 test("metadata status failed 映射为 failed", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("failed");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   await writeMetadata(agentDir, outputFile, {
     profileId: "missing-profile",
     status: "failed",
@@ -131,7 +131,7 @@ test("metadata status failed 映射为 failed", async () => {
 });
 
 test("metadata status running：不恢复，返回失败", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("running");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   await writeMetadata(agentDir, outputFile, { status: "running" });
   const registry = new InMemoryRuntimeTaskRegistry();
 
@@ -144,7 +144,7 @@ test("metadata status running：不恢复，返回失败", async () => {
 });
 
 test("metadata agentId 不匹配：失败且不注册", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("completed");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   await writeMetadata(agentDir, outputFile, { agentId: "agent_other" });
   const registry = new InMemoryRuntimeTaskRegistry();
 
@@ -157,7 +157,7 @@ test("metadata agentId 不匹配：失败且不注册", async () => {
 });
 
 test("metadata parentSessionId 不匹配：失败且不注册", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("completed");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   await writeMetadata(agentDir, outputFile, { parentSessionId: "sess_other" });
   const registry = new InMemoryRuntimeTaskRegistry();
 
@@ -170,7 +170,7 @@ test("metadata parentSessionId 不匹配：失败且不注册", async () => {
 });
 
 test("缺 childSessionId / profileId：失败且不注册", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("completed");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   await writeMetadata(agentDir, outputFile, { childSessionId: "", profileId: "" });
   const registry = new InMemoryRuntimeTaskRegistry();
 
@@ -183,7 +183,7 @@ test("缺 childSessionId / profileId：失败且不注册", async () => {
 });
 
 test("metadata.json 缺失：按原失败返回", async () => {
-  const { outputFile, rootDir } = await createHarness("completed");
+  const { outputFile, rootDir } = await createHarness();
   const registry = new InMemoryRuntimeTaskRegistry();
 
   const result = await sendMessage(createHarnessPort(outputFile, registry, rootDir));
@@ -195,7 +195,7 @@ test("metadata.json 缺失：按原失败返回", async () => {
 });
 
 test("metadata.json 损坏：按原失败返回，不抛", async () => {
-  const { agentDir, outputFile, rootDir } = await createHarness("completed");
+  const { agentDir, outputFile, rootDir } = await createHarness();
   await writeFile(join(agentDir, "metadata.json"), "{not json", "utf8");
   const registry = new InMemoryRuntimeTaskRegistry();
 
@@ -208,7 +208,7 @@ test("metadata.json 损坏：按原失败返回，不抛", async () => {
 });
 
 test("读 metadata 期间 registry 已恢复同一目标：以 registry 为准", async () => {
-  const { outputFile, rootDir } = await createHarness("completed");
+  const { outputFile, rootDir } = await createHarness();
   const registry = new InMemoryRuntimeTaskRegistry();
   const concurrentTask = {
     agentId: AGENT_ID,
@@ -244,7 +244,7 @@ test("读 metadata 期间 registry 已恢复同一目标：以 registry 为准",
 });
 
 test("transcript 没有 outputFile：按原失败返回", async () => {
-  const { outputFile, rootDir } = await createHarness("completed");
+  const { rootDir } = await createHarness();
   const registry = new InMemoryRuntimeTaskRegistry();
   const port = createExploreSubagentPort({
     outputRootDir: rootDir,
