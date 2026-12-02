@@ -119,6 +119,8 @@ export function ConversationSelectionTooltip({
     rootRef,
     enabled,
     inspect: inspectSelection,
+    // 回答输出时时间线自动跟随滚动，浮层要跟着选区走，不能一滚就关。
+    repositionOnScroll: true,
     scopeKey: sourceSessionId,
   });
 

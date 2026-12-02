@@ -211,6 +211,9 @@ export default defineConfig([
     entry: {
       "host/index": "src/host/index.ts",
       "host/tasksStorageWorker": "src/host/tasksStorageWorker.ts",
+      // @zcode/services 被 noExternal 内联，它内部 new URL("./watchWorker.js") 的运行时路径
+      // 只能指向这里显式产出的文件。规格：docs/file-watcher-offload-spec.md。
+      "watchWorker": "../services/src/fileWatcher/watchWorker.ts",
     },
     outDir: "out",
     format: "esm",

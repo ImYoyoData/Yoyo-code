@@ -41,7 +41,10 @@ import {
   findEditableReadFileState,
   normalizeReadFileStateMtimeMs,
 } from "../read-file-state.js";
-import { createReadFileStateMetadataFromEntry } from "../read-file-state-metadata.js";
+import {
+  createReadFileStateMetadataFromEntry,
+  sha256Utf16Le,
+} from "../read-file-state-metadata.js";
 import {
   attachToolExecutionTelemetry,
   elapsedMsSince,
@@ -431,7 +434,15 @@ function getEditableReadStateFailure(
   }
 
   if (!hasReadStateChanged(lastRead, currentRead)) return undefined;
-  if (isStrictFullRead(lastRead) && lastRead.content === currentRead.content) return undefined;
+  // 冷恢复后的记录只有 contentSha256，没有正文；按同一哈希口径比较当前内容。
+  // 规格：docs/read-file-state-metadata-spec.md。
+  if (isStrictFullRead(lastRead)) {
+    const sameContent =
+      lastRead.contentSha256 !== undefined
+        ? lastRead.contentSha256 === sha256Utf16Le(currentRead.content)
+        : lastRead.content === currentRead.content;
+    if (sameContent) return undefined;
+  }
 
   return editFailure(EditErrorCode.STALE_FILE, EDIT_STALE_MESSAGE);
 }

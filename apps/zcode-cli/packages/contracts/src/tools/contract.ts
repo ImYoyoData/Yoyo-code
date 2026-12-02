@@ -4,6 +4,32 @@
 
 import type { RiskLevel } from "../interfaces/session.port.js";
 
+/** 模型参数不是合法 JSON 时的标记：executor 据此拒绝执行，标记本身不进入 provider 历史与持久化。 */
+const UNPARSED_TOOL_INPUT_MARKER = Symbol.for("zcode.toolInput.unparsed");
+
+/**
+ * 模型给出的工具参数无法解析成 JSON 时返回的占位对象。
+ * 修复原因：原先是普通 `{}`，有必填参数的工具报「缺少参数」（原因写错），没有必填参数的工具
+ * 直接拿空输入执行。executor 用 {@link isUnparsedToolInput} 认出它并返回解析错误。
+ * 规格：docs/tool-call-shape-recovery-spec.md。
+ */
+export function markUnparsedToolInput(rawInput: string): Record<string, unknown> {
+  return Object.defineProperty({}, UNPARSED_TOOL_INPUT_MARKER, {
+    configurable: false,
+    enumerable: false,
+    value: rawInput,
+    writable: false,
+  });
+}
+
+export function isUnparsedToolInput(input: unknown): boolean {
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    Object.prototype.hasOwnProperty.call(input, UNPARSED_TOOL_INPUT_MARKER)
+  );
+}
+
 export type ToolSideEffectScope =
   | "none"
   | "workspace"

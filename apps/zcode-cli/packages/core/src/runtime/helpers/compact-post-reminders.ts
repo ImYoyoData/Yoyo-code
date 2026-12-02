@@ -50,6 +50,22 @@ export function buildPostCompactReadStateReminderEntries(input: {
   return selected;
 }
 
+/**
+ * compact 后补回 todo 列表。摘要不一定写到运行中的任务，模型会遗忘并重复启动同一个任务。
+ * 空列表不补回（与 task_status 的取舍一致：没有内容就不产生一条空公告）。
+ * 规格：docs/compact-todo-restore-spec.md。
+ */
+export function buildPostCompactTodoReminderEntries(
+  todos: readonly { content: string; status: string }[],
+): RuntimeMessageEntry[] {
+  if (todos.length === 0) return [];
+  const lines = ["The TodoWrite tool hasn't been used recently. Here are the existing todos:", ""];
+  for (const [index, todo] of todos.entries()) {
+    lines.push(`${index + 1}. [${todo.status}] ${todo.content}`);
+  }
+  return [systemReminderAttachmentEntry("todo_reminder", lines.join("\n"))];
+}
+
 function buildPostCompactReadStateEntry(content: string): RuntimeMessageEntry {
   return systemReminderAttachmentEntry("resume_referenced_session_context", content);
 }

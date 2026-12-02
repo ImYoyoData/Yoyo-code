@@ -558,6 +558,12 @@ export interface IPlatformService {
     payload: CreateTempTextAttachmentRequest,
   ): Promise<CreateTempTextAttachmentResult>;
 
+  /**
+   * 崩溃后的「重启应用」：立即 relaunch，不等待清理。未实现的宿主（Web / 手机）不提供该出口，
+   * 错误页也就不显示按钮。规格：docs/crash-restart-spec.md。
+   */
+  restartAfterCrash?(): void;
+
   /** 订阅当前窗口内远程连接过程日志，返回 disposer */
   onRemoteConnectionLog(handler: (entry: RemoteConnectionRuntimeLog) => void): () => void;
 

@@ -85,6 +85,11 @@ export interface AgentRuntimeInternal
   sessionModelSelection: ModelSelection | undefined;
   messageHistory: MessageHistory;
   readFileState: ReadFileStateMap;
+  /**
+   * 后台子代理的 outputFile 索引（agentId → outputFile），resume 时从全部消息重建。
+   * SendMessage 冷恢复据此找回目标。规格：docs/subagent-output-file-index-spec.md。
+   */
+  subagentOutputFileIndex?: Map<string, string>;
   cachedTools: ModelToolContract[] | null;
   contextBuilder: ContextBuilder | null;
   contextInitialized: boolean;

@@ -15,11 +15,24 @@ export function createErrorResult(
     isCoreError(error) && isToolHandlerFailure(error.context?.toolHandlerFailure)
       ? error.context.toolHandlerFailure
       : undefined;
+  // 修复原因：可预期的输入错误（任务不存在、技能找不到、目标不是普通文件…）原先直接抛裸 error，
+  // 模型收到时没有 <tool_use_error> 信封，会当成环境故障反复重试；Edit 的同类失败一直带信封，
+  // 同一执行器两种形态。handler 用 createCoreError 显式标 recoverable 即可带上信封，
+  // 配置/环境错误不带（它们不是模型输入问题）。规格：docs/tool-handler-error-envelope-spec.md。
+  const isRecoverableToolFailure =
+    isCoreError(error) &&
+    error.type === CoreErrorType.ToolExecutionFailed &&
+    error.recoverable &&
+    handlerFailure === undefined;
   // 根因：通用错误层按 tool name 拼接 provider 文案会反向依赖具体工具。
   // handler 只返回自己的 code/message；这里统一组装 envelope，并保留裸 message 给 UI 和日志。
   const modelContent =
     getInitialInputValidationModelContent(error) ??
-    (handlerFailure ? `<tool_use_error>${handlerFailure.message}</tool_use_error>` : undefined);
+    (handlerFailure
+      ? `<tool_use_error>${handlerFailure.message}</tool_use_error>`
+      : isRecoverableToolFailure
+        ? `<tool_use_error>${error.message}</tool_use_error>`
+        : undefined);
   // subagent/turn/model 错误常把真实 provider 原因包在 cause 链里；
   // tool result 是父模型和 UI hover 的共同来源，必须在这里统一投影成可读摘要。
   const projectedError = projectExecutionErrorPayload(error);

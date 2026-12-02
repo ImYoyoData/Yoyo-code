@@ -20,6 +20,7 @@ import type {
   UserInstructionsOptions,
 } from "@zcode/contracts";
 import { resolveGitSnapshot } from "./git-snapshot.js";
+import { resolveWindowsComSpec } from "../exec/windows-executable.js";
 
 const DEFAULT_PRIORITY_FILES = ["AGENTS.md"];
 const DEFAULT_MAX_BYTES = 100 * 1024;
@@ -71,7 +72,13 @@ export class NodeContextSourceAdapter implements ContextSourcePort {
     workingDirectory: string,
     effectiveShellDisplayName?: string,
   ): Promise<EnvInfo> {
-    const shellPath = this.env.SHELL ?? this.env.ComSpec ?? this.env.COMSPEC ?? "";
+    // 修复原因：这里原来优先读 SHELL，Windows 上 Git Bash 常把它设成 /usr/bin/bash，于是模型看到的
+    // Shell 永远是 bash，即使实际执行器是 cmd.exe。选择层给出的 effectiveShellDisplayName 才是真相；
+    // 没有时按平台的默认 shell（Windows 为 ComSpec，大小写不敏感）。
+    const shellPath =
+      process.platform === "win32"
+        ? resolveWindowsComSpec(this.env)
+        : (this.env.SHELL ?? "");
     const shell = effectiveShellDisplayName ?? (shellPath ? basename(shellPath) : "unknown");
     const gitSnapshot = await resolveGitSnapshot(workingDirectory);
     return {

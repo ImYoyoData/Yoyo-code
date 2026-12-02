@@ -42,26 +42,51 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
         : inputConfig;
     const previousHooks = result.hooks;
     const previousPlugins = result.plugins;
+    // 修复原因：下面的展开发生在 Object.assign 之后，那时 result.skillOverrides 已是本层的值，
+    // 用户和项目各停用一个 skill 时只剩项目的那个。开关按路径合并，先留下低优先级层的值。
+    // 其余嵌套字段（permission、network、storage 等）同样被整体替换，改动会改变权限与存储的
+    // 生效规则，另行决定。规格：docs/project-config-safety-spec.md。
+    const previousSkillOverrides = result.skillOverrides;
+    const previousCommandOverrides = result.commandOverrides;
+    // Object.assign 后 result.X 已是本层值，展开 result.X 等于丢弃低优先级层的其它键；
+    // 这些字段按键合并是修复，必须先取到合并前的低优先级值。
+    const previousModelStream = result.modelStream;
+    const previousFeatures = result.features;
+    const previousMemory = result.memory;
+    const previousSkills = result.skills;
+    const previousLogging = result.logging;
+    const previousToolConcurrency = result.toolConcurrency;
+    const previousModelAnomalyGuard = result.modelAnomalyGuard;
+    const previousUi = result.ui;
+    const previousPermission = result.permission;
+    const previousStorage = result.storage;
+    const previousNetwork = result.network;
     Object.assign(result, config);
 
     // Deep merge nested objects
     if (config.modelStream) {
-      result.modelStream = { ...result.modelStream, ...config.modelStream };
+      result.modelStream = { ...previousModelStream, ...config.modelStream };
     }
+    // 权限按「收紧 / 放宽」分方向合并，不能一律按键合并，也不能一律整层替换：
+    // - disallowedTools 是禁令，跨层取并集，避免被会话级 mode 冲掉；
+    // - allowedTools / autoApproveHighRisk / allowMediumRiskInAuto 是放宽，只认最高层；
+    // - mode 由最高层决定。
+    // 规格：docs/config-nested-merge-security-spec.md。
     if (config.permission) {
-      result.permission = { ...result.permission, ...config.permission };
+      result.permission = mergePermissionConfig(previousPermission, config.permission);
     }
+    // network / storage 不构成权限边界，按键合并让用户写的代理、证书、存储路径生效。
     if (config.storage) {
-      result.storage = { ...result.storage, ...config.storage };
+      result.storage = { ...previousStorage, ...config.storage };
     }
     if (config.network) {
-      result.network = { ...result.network, ...config.network };
+      result.network = { ...previousNetwork, ...config.network };
     }
     if (config.features) {
-      result.features = { ...result.features, ...config.features };
+      result.features = { ...previousFeatures, ...config.features };
     }
     if (config.memory) {
-      result.memory = { ...result.memory, ...config.memory };
+      result.memory = { ...previousMemory, ...config.memory };
     }
     if (config.mcp) {
       result.mcp = {
@@ -114,31 +139,31 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
     }
     if (config.skills) {
       result.skills = {
-        ...result.skills,
+        ...previousSkills,
         ...config.skills,
       };
     }
     if (config.skillOverrides) {
       result.skillOverrides = {
-        ...result.skillOverrides,
+        ...previousSkillOverrides,
         ...config.skillOverrides,
       };
     }
     if (config.commandOverrides) {
       result.commandOverrides = {
-        ...result.commandOverrides,
+        ...previousCommandOverrides,
         ...config.commandOverrides,
       };
     }
     if (config.logging) {
-      result.logging = { ...result.logging, ...config.logging };
+      result.logging = { ...previousLogging, ...config.logging };
     }
     if (config.toolConcurrency) {
-      result.toolConcurrency = { ...result.toolConcurrency, ...config.toolConcurrency };
+      result.toolConcurrency = { ...previousToolConcurrency, ...config.toolConcurrency };
     }
     if (config.modelAnomalyGuard) {
       result.modelAnomalyGuard = {
-        ...result.modelAnomalyGuard,
+        ...previousModelAnomalyGuard,
         ...config.modelAnomalyGuard,
       };
     }
@@ -146,7 +171,7 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
       result.hooks = mergeHooksConfig(previousHooks, config.hooks);
     }
     if (config.ui) {
-      result.ui = { ...result.ui, ...config.ui };
+      result.ui = { ...previousUi, ...config.ui };
     }
   }
 
@@ -213,5 +238,27 @@ export function createPrioritizedConfig(
     config,
     scope,
     priority: getScopePriority(scope),
+  };
+}
+
+type PermissionPatch = NonNullable<RuntimeConfigPatch["permission"]>;
+
+/**
+ * 权限配置按方向合并：
+ * - `disallowedTools`（收紧）跨层并集，去重后保持首次出现顺序；
+ * - 放宽类字段只取最高优先级层（本层 config）的一份；
+ * - `mode` 由本层决定，缺失时回落到低优先级层。
+ */
+function mergePermissionConfig(
+  previous: PermissionPatch | undefined,
+  next: PermissionPatch,
+): PermissionPatch {
+  const disallowedTools = [
+    ...new Set([...(previous?.disallowedTools ?? []), ...(next.disallowedTools ?? [])]),
+  ];
+  return {
+    ...next,
+    ...(disallowedTools.length > 0 ? { disallowedTools } : {}),
+    mode: next.mode ?? previous?.mode,
   };
 }

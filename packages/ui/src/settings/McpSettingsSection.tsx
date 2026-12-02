@@ -1216,7 +1216,19 @@ export function McpSettingsSection({
     : "";
 
   async function handleToggle(id: string, enabled: boolean) {
-    await toggleServer(id, enabled);
+    // 落盘失败时 toggleServer 不再翻转本地状态；这里给出提示，避免开关看起来没反应。
+    try {
+      await toggleServer(id, enabled);
+    } catch (error) {
+      toast(
+        intl.formatMessage(
+          { id: "settings.mcp.toggleFailed" },
+          { error: error instanceof Error ? error.message : String(error) },
+        ),
+        { durationMs: 8_000 },
+      );
+      return;
+    }
 
     if (!enabled) {
       // 禁用后的 unknown 只是本地展示态；toggleServer 已经作废旧请求，

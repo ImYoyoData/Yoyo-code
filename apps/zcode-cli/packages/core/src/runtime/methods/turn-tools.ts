@@ -309,7 +309,11 @@ export async function executeToolCallsForModelStep(
           declarationIndex: persisted.declarationIndex,
           tool: projectedResultToolName.toolName,
           metadata: projectedResultToolName.metadata,
-          state: result.success
+          // 修复原因：原先只看 result.success，Bash 非零退出 / MCP isError 这类
+          // success:true 但 is_error:true 的结果在 UI 上显示成成功，与模型侧不一致。
+          // 可见状态统一取 isError；媒体附件仍只在真正成功时持久化。
+          // 规格：docs/tool-result-part-status-spec.md。
+          state: result.success && !isError
             ? {
                 status: "completed",
                 input: persisted.input,
@@ -320,6 +324,11 @@ export async function executeToolCallsForModelStep(
                   ...(mediaPersistence
                     ? { modelContentLayout: mediaPersistence.modelContentLayout }
                     : {}),
+                  // 修复原因：isError 只算一次并写在产生它的地方。completed 状态没有别的字段记录
+                  // 这个判定，冷恢复原先固定按成功处理，Bash 非零退出 / MCP isError 这类
+                  // success:true 但 is_error:true 的结果恢复后变成成功结果。
+                  // 规格：docs/tool-result-is-error-resume-spec.md。
+                  ...(isError ? { isError: true } : {}),
                 },
                 time: {
                   start: result.startedAt.getTime(),

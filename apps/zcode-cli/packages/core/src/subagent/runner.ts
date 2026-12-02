@@ -40,7 +40,7 @@ import {
   type SubagentWaitOptions,
   type TraceContext,
 } from "@zcode/contracts";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -122,6 +122,8 @@ export interface ExploreSubagentPortOptions {
   >;
   runtimeTaskRegistry?: RuntimeTaskRegistry;
   createAgentId?: () => string;
+  /** 冷恢复：按 agentId 查父 transcript 记下的 outputFile；没有返回 undefined。 */
+  resolveAgentOutputFile?: (agentId: string) => string | undefined;
   getAllowedTools?: (profile: AgentProfile) => readonly string[];
   inactivityTimeoutMs?: number;
   autoBackgroundMs?: number;
@@ -897,6 +899,136 @@ function createSubagentLifecycleFromTask(
   };
 }
 
+type ColdRestoreOutcome =
+  | "snapshot_rebuilt"
+  | "not_in_transcript"
+  | "no_metadata"
+  | "metadata_mismatch"
+  | "may_be_running_elsewhere";
+
+interface ColdRestoreResult {
+  /** 失败时回给模型的错误文本；未设置表示沿用原来的「找不到 local_agent」失败。 */
+  error?: string;
+  task?: RuntimeTaskSnapshot;
+}
+
+/**
+ * SendMessage 冷恢复：registry 未命中时按 transcript 里记下的 outputFile 读同目录 metadata.json，
+ * 重建一个 terminal snapshot 交给原有 resume 流程。读文件期间 registry 可能被并发调用先恢复，
+ * 此时以 registry 为准。规格：docs/subagent-cold-restore-spec.md。
+ */
+async function restoreAgentTaskFromMetadata(
+  options: ExploreSubagentPortOptions,
+  registry: RuntimeTaskRegistry,
+  request: SubagentSendMessageRequest,
+): Promise<ColdRestoreResult> {
+  const outputFile = options.resolveAgentOutputFile?.(request.to);
+  const outcome = (value: ColdRestoreOutcome, error?: string): ColdRestoreResult => {
+    options.logger?.info("Subagent SendMessage cold restore", {
+      agentId: request.to,
+      event: "subagent.send_message.cold_restore",
+      module: "core.subagent",
+      outcome: value,
+    });
+    return { error };
+  };
+  if (!outputFile) return outcome("not_in_transcript");
+
+  const metadata = await readAgentMetadata(join(dirname(outputFile), "metadata.json"));
+  // 读文件是异步的；若期间另一次调用已恢复同一目标，必须沿用 registry 的那份。
+  const concurrent = registry.get(request.to);
+  if (concurrent) return { task: concurrent };
+  if (!metadata) return outcome("no_metadata");
+
+  const childSessionId = metadata.childSessionId;
+  const profileId = metadata.profileId;
+  const status = coldRestoreTaskStatus(metadata.status);
+  if (
+    metadata.agentId !== request.to ||
+    metadata.parentSessionId !== request.sessionId ||
+    !nonEmptyString(childSessionId) ||
+    !nonEmptyString(profileId) ||
+    !status
+  ) {
+    return outcome(
+      "metadata_mismatch",
+      `Cannot restore local agent ${request.to}: metadata mismatch (agentId, parentSessionId, childSessionId, profileId or status does not match this conversation).`,
+    );
+  }
+  if (status === "running") {
+    return outcome(
+      "may_be_running_elsewhere",
+      `Cannot restore local agent ${request.to}: its metadata still says running, so it may still be running in another process.`,
+    );
+  }
+
+  const traceContext = createChildTraceContext(request.trace, {
+    sessionId: request.sessionId,
+    turnId: request.turnId,
+    attributes: { agentId: request.to, agentType: profileId, coldRestored: true },
+  });
+  const restored: RuntimeTaskSnapshot = {
+    agentId: request.to,
+    agentType: profileId,
+    // metadata 存的是带 sess_ 前缀的完整 id，必须原样复用；再走 createSessionId 会重复加前缀。
+    childSessionId: childSessionId as SessionId,
+    completedAt: parseMetadataTime(metadata.completedAt ?? metadata.updatedAt),
+    description: typeof metadata.description === "string" ? metadata.description : request.to,
+    isBackgrounded: false,
+    outputFile: nonEmptyString(metadata.outputFile) ? metadata.outputFile : outputFile,
+    parentSessionId: request.sessionId,
+    parentToolCallId: request.parentToolCallId,
+    prompt: typeof metadata.prompt === "string" ? metadata.prompt : undefined,
+    startedAt: parseMetadataTime(metadata.createdAt) ?? new Date(),
+    status,
+    taskId: request.to,
+    taskType: "local_agent",
+    traceContext,
+    type: "local_agent",
+    turnId: request.turnId,
+  };
+  registry.register(restored);
+  outcome("snapshot_rebuilt");
+  return { task: restored };
+}
+
+async function readAgentMetadata(
+  metadataFile: string,
+): Promise<Record<string, unknown> | undefined> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(metadataFile, "utf8"));
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    // 文件不存在 / JSON 损坏都按「没有 metadata」失败返回，不能把坏产物升级成异常。
+    return undefined;
+  }
+}
+
+function coldRestoreTaskStatus(value: unknown): RuntimeTaskSnapshot["status"] | undefined {
+  switch (value) {
+    case "completed":
+      return "completed";
+    case "failed":
+      return "failed";
+    case "stopped":
+      return "killed";
+    case "running":
+      return "running";
+    default:
+      return undefined;
+  }
+}
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function parseMetadataTime(value: unknown): Date | undefined {
+  if (typeof value !== "string") return undefined;
+  const time = new Date(value);
+  return Number.isNaN(time.getTime()) ? undefined : time;
+}
+
 async function sendMessageToLocalAgent(
   options: ExploreSubagentPortOptions,
   profiles: readonly AgentProfile[],
@@ -909,7 +1041,14 @@ async function sendMessageToLocalAgent(
     return createSendMessageFailure(request, `SendMessage was aborted for ${request.to}.`);
   }
 
-  const task = registry.get(request.to);
+  // App 重启后 registry 是空的，父模型 transcript 里只留下 agentId；
+  // registry 未命中时尝试从磁盘 metadata 冷恢复。规格：docs/subagent-cold-restore-spec.md。
+  let task = registry.get(request.to);
+  if (!task) {
+    const restored = await restoreAgentTaskFromMetadata(options, registry, request);
+    if (restored.error) return createSendMessageFailure(request, restored.error);
+    task = restored.task;
+  }
   if (!task || task.type !== "local_agent") {
     return createSendMessageFailure(
       request,

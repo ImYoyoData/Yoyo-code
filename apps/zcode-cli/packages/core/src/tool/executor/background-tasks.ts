@@ -18,6 +18,7 @@ import type { ExecutableToolCall } from "../types.js";
 import type { ToolExecutorDeps } from "./types.js";
 import { isRecord } from "./utils.js";
 import { formatTaskNotification } from "../../runtime-task/notification.js";
+import { isTerminalRuntimeTask } from "../../runtime-task/registry.js";
 import { describeWorkflowScriptPath } from "../handlers/workflow-script-path.js";
 import {
   claimRuntimeBackgroundTaskNotification,
@@ -106,17 +107,33 @@ export class BackgroundTaskTracker {
 
     this.backgroundPollers.add(taskId);
     registerRuntimeBackgroundTask(this.deps, toolCall, taskId, output, turnId);
-    try {
-      await this.emitBackgroundTaskEvent(
-        SessionEventType.BackgroundTaskStarted,
-        this.backgroundTaskPayload(toolCall, taskId, "running", undefined, output),
-        traceContext,
-        turnId,
-      );
-    } catch (error) {
-      this.backgroundPollers.delete(taskId);
-      removeRuntimeBackgroundTask(this.deps, toolCall, taskId);
-      throw error;
+    // 修复原因：child 在 tracker 开始追踪前就结束时，Started(running) 会排在 Completed 之后，
+    // 投影按后到的事件把它一直显示成运行中。runner 收尾改 registry 与发起 Completed 写入、tracker
+    // 读 registry 与发起 Started 写入各在一段同步代码里，event store 在发起写入时分配序号，所以只要
+    // 登记后同步读一次 registry 判断已终态，就不写 Started。规格：docs/background-task-event-order-spec.md。
+    const alreadyTerminal = this.deps.runtimeTaskRegistry?.get(taskId);
+    if (alreadyTerminal && isTerminalRuntimeTask(alreadyTerminal)) {
+      this.deps.logger?.debug?.("Background task already terminal before tracking started", {
+        ...traceContextToLogContext(traceContext),
+        event: "background_task.tracking.already_terminal",
+        module: "core.tool.executor",
+        taskId,
+        taskStatus: alreadyTerminal.status,
+        toolName: toolCall.name,
+      });
+    } else {
+      try {
+        await this.emitBackgroundTaskEvent(
+          SessionEventType.BackgroundTaskStarted,
+          this.backgroundTaskPayload(toolCall, taskId, "running", undefined, output),
+          traceContext,
+          turnId,
+        );
+      } catch (error) {
+        this.backgroundPollers.delete(taskId);
+        removeRuntimeBackgroundTask(this.deps, toolCall, taskId);
+        throw error;
+      }
     }
 
     const hasSnapshotProvider = this.hasBackgroundTaskSnapshotProvider(toolCall);

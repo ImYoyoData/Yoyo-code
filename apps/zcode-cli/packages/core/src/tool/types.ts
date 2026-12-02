@@ -202,7 +202,13 @@ export interface ToolEmbeddedSearchContext {
 
 export interface ReadFileStateEntry {
   path: string;
+  /** 进程内记录保存正文；冷恢复 / rewind 重建的记录只有哈希，正文为空串。 */
   content: string;
+  /**
+   * 正文的 sha256（UTF-16LE）。冷恢复后用它替代正文做「内容是否相同」判断。
+   * live 记录的该字段由写入方按需填充；没有时退回比较 content。
+   */
+  contentSha256?: string;
   offset?: number;
   limit?: number;
   isPartialView: boolean;

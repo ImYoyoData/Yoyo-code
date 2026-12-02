@@ -22,6 +22,7 @@ import {
   defaultCompactPhaseForTrigger,
   defaultCompactReasonForTrigger,
   buildPostCompactReadStateReminderEntries,
+  buildPostCompactTodoReminderEntries,
   countCompactPreservedRuntimeMessages,
   buildPostCompactRuntimeEntries,
   compactFailureReasonFromError,
@@ -492,12 +493,16 @@ async function compactActiveConversationImpl(
             workspaceRoot: this.workspaceRoot,
           })
         : undefined;
+      // compact 后补回 todo：摘要不一定写到运行中的任务，模型会遗忘并重复启动。
+      // 规格：docs/compact-todo-restore-spec.md。
+      const postCompactTodos = await this.readSessionTodosForContext(turnTraceContext);
       const postCompactReminderEntries = [
         ...(planFileReferenceEntry ? [planFileReferenceEntry] : []),
         ...buildPostCompactReadStateReminderEntries({
           preservedEntries,
           readFileState: this.readFileState,
         }),
+        ...buildPostCompactTodoReminderEntries(postCompactTodos),
       ];
 
       const modelCompleteEvent = this.createEvent(

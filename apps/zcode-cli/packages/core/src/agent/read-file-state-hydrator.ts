@@ -100,7 +100,7 @@ function restoreReadToolState(
   if (!isHistoricalFullReadWindow(metadata)) {
     return false;
   }
-  setFullReadState(input.readFileState, metadata.path, metadata.content, {
+  setFullReadState(input.readFileState, metadata.path, metadata, {
     // resume 不再从 provider-visible cat-n 文本恢复 Read 状态；只有带
     // mtimeMs/revisionId/sizeBytes 的结构化 metadata 才能支撑后续 stale guard。
     isPartialView: metadata.isPartialView,
@@ -124,7 +124,7 @@ function restoreMetadataToolState(
 
   // Write/Edit 的历史 tool part 不能在 resume 时读取当前磁盘来“补全”状态；
   // 外部手动保存会被误认证为 agent 已读。这里只恢复成功时持久化的完整快照。
-  setFullReadState(readFileState, metadata.path, metadata.content, {
+  setFullReadState(readFileState, metadata.path, metadata, {
     isPartialView: metadata.isPartialView,
     mtimeMs: normalizeReadFileStateMtimeMs(metadata.mtimeMs),
     readAt: new Date(metadata.readAtMs),
@@ -138,7 +138,7 @@ function restoreMetadataToolState(
 function setFullReadState(
   readFileState: ReadFileStateMap,
   filePath: string,
-  content: string,
+  snapshot: { content?: string; contentSha256?: string },
   metadata: {
     isPartialView?: boolean;
     mtimeMs?: number;
@@ -148,9 +148,12 @@ function setFullReadState(
     sourceTool?: PersistedReadFileStateTool;
   },
 ): void {
+  // 新快照只有哈希：恢复出的记录 content 为空串，正文比较改用 contentSha256。
+  // 旧快照带正文，按原样恢复（仍可按正文比较）。
   readFileState.set(createReadFileStateKey(filePath, 1, undefined), {
     path: filePath,
-    content,
+    content: snapshot.content ?? "",
+    ...(snapshot.contentSha256 === undefined ? {} : { contentSha256: snapshot.contentSha256 }),
     offset: undefined,
     limit: undefined,
     isPartialView: metadata.isPartialView ?? false,
@@ -158,7 +161,7 @@ function setFullReadState(
     sourceTool: metadata.sourceTool,
     revisionId: metadata.revisionId,
     mtimeMs: metadata.mtimeMs,
-    sizeBytes: metadata.sizeBytes ?? Buffer.byteLength(content, "utf8"),
+    sizeBytes: metadata.sizeBytes ?? Buffer.byteLength(snapshot.content ?? "", "utf8"),
   });
 }
 

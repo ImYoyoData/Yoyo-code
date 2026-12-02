@@ -74,6 +74,13 @@ export interface ModelRequestAdmissionTicket extends ModelStatusSink {
 export interface ModelRequestAdmission {
   /** 同步快路径：闸门开着且无人排队即给票；否则 undefined，runner 转 `acquire` 并报排队。 */
   tryAcquire?(input: { model: ModelRequestTarget }): ModelRequestAdmissionTicket | undefined;
+  /**
+   * 该 provider/model 桶当前的剩余重试冷却（ms）。**只读**：实现方不得在这条路径上推进空闲重置
+   * （治理器的 `observe()`）。runner 只在**重试的退避**里读它，首次请求不读——主代理的首次请求照常
+   * 立刻发出。排队准入不需要实现（`acquire` 本身就在等冷却）；不实现或返回非正数时 runner 视为 0。
+   * 规格：docs/model-retry-admission-cooldown-spec.md。
+   */
+  retryCooldownMs?(input: { model: ModelRequestTarget }): number | undefined;
   acquire(input: {
     model: ModelRequestTarget;
     signal?: AbortSignal;

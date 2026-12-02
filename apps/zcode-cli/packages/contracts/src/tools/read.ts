@@ -97,7 +97,42 @@ const ReadProviderPdfInputSchema = ReadProviderInputBaseSchema.extend({
   pages: z.string().optional().describe(READ_PDF_PAGES_DESCRIPTION),
 });
 
-export const ReadInputSchema = ReadProviderPdfInputSchema.superRefine(validateReadInputSemantics);
+export const ReadInputSchema = z.preprocess(coerceReadInput, ReadProviderPdfInputSchema);
+
+/**
+ * 字段校验前修正模型常写错的范围参数。
+ * 修复原因：`limit: -1` / `0` 能通过 JSON Schema（它不检查 exclusiveMinimum），随后被 handler 内的
+ * runtime schema 拒绝，模型收到原始 ZodError JSON；`offset: -5`、`limit: [50]`、`limit: "50"` 收到参数错误；
+ * `length` 被静默丢弃。这些输入意图清楚，修正后直接读取，不让模型多花一轮重试。
+ * 规格：docs/tool-call-shape-recovery-spec.md。
+ */
+function coerceReadInput(input: unknown): unknown {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return input;
+  const next: Record<string, unknown> = { ...input };
+  for (const key of ["offset", "limit"]) {
+    const value = next[key];
+    if (Array.isArray(value) && value.length === 1) next[key] = value[0];
+  }
+  for (const key of ["offset", "limit", "length"]) {
+    const value = next[key];
+    if (typeof value === "string" && /^[-+]?\d+(\.\d+)?$/.test(value.trim())) {
+      next[key] = Number(value);
+    }
+  }
+  if (isFiniteNumber(next.offset) && next.offset < 0) delete next.offset;
+  if (isFiniteNumber(next.limit) && next.limit <= 0) delete next.limit;
+  if ("length" in next) {
+    if (!("limit" in next) && isFiniteNumber(next.length) && next.length > 0) {
+      next.limit = next.length;
+    }
+    delete next.length;
+  }
+  return next;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
 
 export const ReadInputJsonSchema = toToolJsonSchema(ReadProviderInputBaseSchema);
 export const ReadPdfInputJsonSchema = toToolJsonSchema(ReadProviderPdfInputSchema);

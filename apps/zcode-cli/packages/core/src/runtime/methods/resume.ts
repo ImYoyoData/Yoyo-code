@@ -162,6 +162,10 @@ export async function resumeFromStore(
     persistedEnvInfo,
     restore: shellRestore,
   });
+  // 子代理 outputFile 索引：用**全部消息**而不是 active 分支，compact 前与 rewind 掉的
+  // agent 也要能找到。只在内存里，不额外 IO；resume 在第一轮之前完成，SendMessage
+  // 不会先于索引执行。规格：docs/subagent-output-file-index-spec.md。
+  this.subagentOutputFileIndex = buildSubagentOutputFileIndex(messages);
   const activeMessages = activeSessionMessages(messages, {
     branchCutAfterMessageId,
     rewindCreatedMessageId,
@@ -450,4 +454,32 @@ export function injectTargetStateIntoMessageHistory(
       "A completed plan, todo list, checklist, or planning phase is not completion evidence unless the objective was only to produce that artifact.",
     ].join("\n"),
   );
+}
+
+/**
+ * 从已读出的全部消息里收集 `metadata.subagent` 索引。只认 `Agent` 工具且带结构化字段的
+ * completed part；旧会话没有该字段，不会凭空生成。
+ */
+function buildSubagentOutputFileIndex(
+  messages: readonly MessageWithParts[],
+): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (part.type !== "tool") continue;
+      if (part.tool !== "Agent") continue;
+      if (part.state.status !== "completed") continue;
+      const metadata = part.state.metadata;
+      if (typeof metadata !== "object" || metadata === null) continue;
+      const subagent = (metadata as Record<string, unknown>).subagent;
+      if (typeof subagent !== "object" || subagent === null) continue;
+      const record = subagent as Record<string, unknown>;
+      const agentId = record.agentId;
+      const outputFile = record.outputFile;
+      if (typeof agentId !== "string" || agentId.length === 0) continue;
+      if (typeof outputFile !== "string" || outputFile.length === 0) continue;
+      index.set(agentId, outputFile);
+    }
+  }
+  return index;
 }

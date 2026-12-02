@@ -7,7 +7,7 @@ import {
   type BashShellProvider,
 } from "./bash-shell-provider.js";
 import { applyExecutionTextEnv } from "./outputEncoding.js";
-import { windowsExecutableCandidates } from "./windows-executable.js";
+import { windowsExecutableCandidates, resolveWindowsComSpec } from "./windows-executable.js";
 import type {
   ExecutionCommand,
   ExecutionEnvOverlay,
@@ -134,7 +134,7 @@ export function resolveExecutionCommand(
   return {
     args: createCmdShimArgs(resolvedFile, command.args ?? []),
     cwdDialect: "cmd",
-    file: getEnvValue(env, "ComSpec", "win32") ?? "cmd.exe",
+    file: resolveWindowsComSpec(env),
     shell: false,
   };
 }
@@ -217,7 +217,7 @@ function resolveShell(
 ): true | string {
   if (typeof shell === "string") return shell;
   if (platform === "win32") {
-    return getEnvValue(env, "ComSpec", "win32") ?? "cmd.exe";
+    return resolveWindowsComSpec(env);
   }
   return true;
 }
@@ -274,13 +274,3 @@ function deleteEnvKey(env: Record<string, string>, key: string, platform: NodeJS
   }
 }
 
-function getEnvValue(
-  env: NodeJS.ProcessEnv,
-  key: string,
-  platform: NodeJS.Platform,
-): string | undefined {
-  if (platform !== "win32") return env[key];
-  const lowerKey = key.toLowerCase();
-  const actualKey = Object.keys(env).find((candidate) => candidate.toLowerCase() === lowerKey);
-  return actualKey ? env[actualKey] : undefined;
-}

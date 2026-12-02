@@ -168,7 +168,16 @@ export async function hydrateMessageHistoryFromSession(input: {
               )
             : undefined;
         const content = projectedMediaContent ?? part.state.output;
-        input.history.addToolResult(part.callID, providerToolName, content, true);
+        // 修复原因：原来固定传 isError=false，Bash 非零退出 / MCP isError 这类 live 标为
+        // is_error 的结果冷恢复后丢掉标记。live 判定写在 completed part 的 metadata.isError。
+        // 旧会话没有该字段时按 false 处理。规格：docs/tool-result-is-error-resume-spec.md。
+        input.history.addToolResult(
+          part.callID,
+          providerToolName,
+          content,
+          true,
+          part.state.metadata?.isError === true,
+        );
         continue;
       }
 

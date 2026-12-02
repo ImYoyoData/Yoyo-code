@@ -72,6 +72,9 @@ export function createDefaultSubagentPort(
     profiles: this.config.subagents?.profiles,
     builtInModelSelectionOverrides: this.config.subagents?.builtInModelSelectionOverrides,
     runtimeTaskRegistry: this.runtimeTaskRegistry,
+    // 冷恢复靠 resume 时从 tool part metadata 重建的索引；索引缺失（旧会话）时返回
+    // undefined，调用方按原失败返回。规格：docs/subagent-output-file-index-spec.md。
+    resolveAgentOutputFile: (agentId) => this.subagentOutputFileIndex?.get(agentId),
     emitParentEvent: async (event, traceContext) => {
       if (isStaleBranchRuntimeTaskEvent(this, event)) return;
       await this.appendEvent(event, traceContext);

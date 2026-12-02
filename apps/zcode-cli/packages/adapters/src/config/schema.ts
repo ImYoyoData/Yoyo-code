@@ -258,7 +258,12 @@ const hookCommandSchema = z
 
 const hookMatcherSchema = z
   .object({
-    matcher: z.string().min(1).optional(),
+    // 旧配置用空串表示无筛选；拒绝空串会让整份用户配置失效。
+    // 规格：docs/project-config-safety-spec.md。
+    matcher: z
+      .string()
+      .transform((matcher) => matcher || undefined)
+      .optional(),
     hooks: z.array(z.discriminatedUnion("type", [hookProcessSchema, hookCommandSchema])).min(1),
   })
   .strict();

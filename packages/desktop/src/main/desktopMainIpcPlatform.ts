@@ -22,6 +22,7 @@ import {
   type WindowControlsOverlayReadyPayload,
 } from "@zcode/shared";
 import { getInstalledEditors } from "./editors.js";
+import { restartAppAfterCrash } from "./desktopCrashRestart.js";
 import { getApplicationIcon } from "./applicationIcons.js";
 import { exportLogs } from "./exportLogs.js";
 import { resolveCommunityUrl } from "./desktopCommandHandlers.js";
@@ -395,6 +396,13 @@ export function registerPlatformIpcHandlers(options: {
     (_event, payload: { editorId: string; path: string; options?: OpenInEditorOptions }) =>
       openInEditor(payload.editorId, payload.path, payload.options),
   );
+
+  // 崩溃后的「重启应用」：不返回结果，动作本身就让进程退出。
+  // 规格：docs/crash-restart-spec.md。
+  ipcMain.on(PlatformChannels.RestartAfterCrash, () => {
+    options.logger.info("[crash-restart] restart requested from renderer");
+    restartAppAfterCrash();
+  });
 
   ipcMain.handle(PlatformChannels.ExecuteDesktopCommand, async (event, command: string) => {
     const senderWindow = BrowserWindow.fromWebContents(event.sender);

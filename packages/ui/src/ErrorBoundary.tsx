@@ -21,6 +21,11 @@ interface AppErrorBoundaryProps {
    * Desktop 等宿主可传入此回调，将 React 错误边界捕获的异常转发到监控 SDK。
    */
   onCaughtReactError?: (error: Error, errorInfo: ErrorInfo) => void;
+  /**
+   * 宿主提供「重启应用」能力时注入；未注入的宿主（Web / 手机）不显示该按钮。
+   * 规格：docs/crash-restart-spec.md。
+   */
+  onRestart?: () => void;
 }
 
 interface AppErrorBoundaryState {
@@ -105,6 +110,7 @@ function ErrorFallback({
   componentStack,
   onReset,
   onReload,
+  onRestart,
   isDesktop,
   isMacDesktop,
   isWindowsDesktop,
@@ -113,6 +119,7 @@ function ErrorFallback({
   componentStack: string;
   onReset: () => void;
   onReload: () => void;
+  onRestart?: (() => void) | undefined;
   isDesktop?: boolean;
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
@@ -157,10 +164,17 @@ function ErrorFallback({
               <RefreshCw />
               {formatBoundaryMessage("appError.reload")}
             </Button>
+            {onRestart ? (
+              <Button type="button" variant="outline" onClick={onRestart}>
+                {formatBoundaryMessage("appError.restart")}
+              </Button>
+            ) : null}
           </div>
 
           <p className="mt-4 text-ui-base leading-5 text-on-surface-muted">
-            {formatBoundaryMessage("appError.hint")}
+            {onRestart
+              ? `${formatBoundaryMessage("appError.hint")} ${formatBoundaryMessage("appError.restartHint")}`
+              : formatBoundaryMessage("appError.hint")}
           </p>
 
           {componentStack ? (
@@ -356,6 +370,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
         componentStack={this.state.componentStack}
         onReset={this.handleReset}
         onReload={this.handleReload}
+        onRestart={this.props.onRestart}
         isDesktop={this.props.isDesktop}
         isMacDesktop={this.props.isMacDesktop}
         isWindowsDesktop={this.props.isWindowsDesktop}

@@ -292,11 +292,27 @@ export const toolResultSerializationMetadataSchema = z
 
 export type ToolResultSerializationMetadata = z.infer<typeof toolResultSerializationMetadataSchema>;
 
+/**
+ * 后台子代理的结构化索引：冷恢复据此把 agentId 解析回 outputFile。
+ * 不写 prompt、不写 output，也不从模型可见文本里猜。
+ * 规格：docs/subagent-output-file-index-spec.md。
+ */
+export const subagentToolResultMetadataSchema = z
+  .object({
+    agentId: z.string().min(1),
+    outputFile: z.string().min(1),
+    childSessionId: z.string().min(1).optional(),
+  })
+  .strict();
+
+export type SubagentToolResultMetadata = z.infer<typeof subagentToolResultMetadataSchema>;
+
 export const completedToolPartMetadataSchema = z
   .object({
     schemaVersion: z.literal(COMPLETED_TOOL_PART_METADATA_SCHEMA_VERSION),
     display: toolResultDisplayPayloadSchema.optional(),
     serialization: toolResultSerializationMetadataSchema.optional(),
+    subagent: subagentToolResultMetadataSchema.optional(),
   })
   .passthrough();
 

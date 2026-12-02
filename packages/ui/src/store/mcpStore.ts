@@ -434,23 +434,30 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     toggleServer: async (id, enabled) => {
       invalidateStatusListRequests();
       const targetServer = get().servers.find((server) => server.id === id);
+      // 修复原因：原先落盘失败只记日志，随后仍无条件翻转本地开关。enabledStates 在
+      // buildServerList 里永久优先于磁盘值，于是一次失败就能让整个会话的开关与磁盘/
+      // agent 状态持续相反。现在落盘失败不翻转本地状态，并把错误抛给调用方。
+      // 规格：docs/mcp-settings-reliability-spec.md。
       if (targetServer && targetServer.source !== "mcp") {
         // 开关变化会触发 agent 侧 mcp/list 读取磁盘配置做真实连接。
         // 必须先等 enable 状态落盘，再更新本地列表驱动刷新，否则 agent 会读到旧开关。
-        await persistCliMcpToUserDirectory(
-          mcpPlatformService,
-          {
-            action: "set-enabled",
-            source: targetServer.source,
-            name: targetServer.name,
-            enabled,
-            projectPath: targetServer.projectPath,
-            location: targetServer.location,
-          },
-          resolveMcpDirectoryService(),
-        ).catch((error) => {
+        try {
+          await persistCliMcpToUserDirectory(
+            mcpPlatformService,
+            {
+              action: "set-enabled",
+              source: targetServer.source,
+              name: targetServer.name,
+              enabled,
+              projectPath: targetServer.projectPath,
+              location: targetServer.location,
+            },
+            resolveMcpDirectoryService(),
+          );
+        } catch (error) {
           logger.warn("[mcpStore] persist MCP enabled override failed", String(error));
-        });
+          throw error;
+        }
       }
 
       set((state) => {

@@ -345,6 +345,15 @@ function createWorkflowConcurrencyGovernor(
     tryAcquire: ({ model }) => grant(bucketFor(workflowConcurrencyKey(model)), OBSERVER_RUN_ID),
     acquire: ({ model }) =>
       Promise.resolve(grant(bucketFor(workflowConcurrencyKey(model)), OBSERVER_RUN_ID)),
+    // 首次请求不看冷却（见上），但重试要看：否则主代理在别的请求拉出的 Retry-After 冷却期里
+    // 按 2s、4s… 硬发，几乎必然再撞限流，把重试预算烧光（3.17.x「10 次重试用完」94% 来自主循环）。
+    // 只读快照，不调 observe——那条路径会推进空闲重置，读冷却不该改变桶状态。
+    // 规格：docs/model-retry-admission-cooldown-spec.md。
+    retryCooldownMs: ({ model }) => {
+      const bucket = buckets.get(workflowConcurrencyKey(model));
+      const until = bucket?.controller.snapshot().cooldownUntil;
+      return until === undefined ? 0 : Math.max(0, until - now());
+    },
   };
 
   return {
@@ -394,3 +403,6 @@ export function getWorkflowConcurrencyGovernor(): WorkflowConcurrencyGovernor {
   });
   return processGovernor;
 }
+
+// 测试专用：进程级单例没有依赖注入入口，这里暴露构造器给 node:test 用。
+export { createWorkflowConcurrencyGovernor as __createWorkflowConcurrencyGovernorForTest };

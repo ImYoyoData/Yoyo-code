@@ -1192,6 +1192,8 @@ const zhCN: Record<string, string> = {
     "刚才的页面错误已经被拦住了，所以不会直接白屏。你可以先重试；如果问题持续，再刷新应用恢复界面。",
   "appError.retry": "重试",
   "appError.reload": "刷新应用",
+  "appError.restart": "重启应用",
+  "appError.restartHint": "重启会丢失尚未保存的内容。",
   "appError.hint": "错误详情已记录到诊断日志里，方便继续排查。",
   "appError.details": "查看组件堆栈",
   "appError.unknown": "未知错误",
@@ -2155,6 +2157,7 @@ const zhCN: Record<string, string> = {
   "settings.mcp.statusOnlyUnsupported":
     "当前 Yoyo Code Agent 不支持 OAuth 状态刷新。请升级或重启 Yoyo Code，然后重新打开 MCP 设置进行完整刷新。",
   "settings.mcp.refreshFailed": "刷新 MCP 状态失败：{error}",
+  "settings.mcp.toggleFailed": "切换 MCP 开关失败：{error}",
   "settings.mcp.status.toolCount": "{count} 个工具",
   "settings.mcp.status.connectedReason": "已连接并可用。",
   "settings.mcp.status.connectingReason": "正在连接 MCP runtime。",

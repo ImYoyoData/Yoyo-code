@@ -5,6 +5,7 @@ import {
   createCoreError,
   createRootTraceContext,
   getCurrentTraceContext,
+  isUnparsedToolInput,
   traceContextToLogContext,
   type ToolExecutionSpanWriter,
   type SessionEvent,
@@ -56,6 +57,10 @@ import {
   withWorkflowRefineDeniedFollowUp,
 } from "./turn-control.js";
 import { mergeToolExecutionTelemetry, readToolExecutionTelemetry } from "../handlers/tool-perf.js";
+import { describeUnavailableTool } from "./unavailable-tool-hint.js";
+
+const UNPARSED_TOOL_INPUT_MESSAGE =
+  "Tool input is not valid JSON. Send the tool call again with a JSON object of arguments.";
 import type { ToolExecuteOptions, ToolExecutorDeps } from "./types.js";
 import { validateInitialModelToolInput, validateInput, validateOutput } from "./validation.js";
 import type { ExecutableToolCall } from "../types.js";
@@ -119,13 +124,19 @@ async function executeToolCallImpl(
   const turnId = traceContext.turnId ?? deps.turnId;
 
   if (!entry) {
+    // 修复原因：原来只有 MCP 工具有后缀。大小写写错、调用已移除的 Grep/Glob、子代理里调用
+    // 没有提供的内置工具时，模型只看到 "No such tool available"，不知道该换哪个工具，容易重复
+    // 同一个调用。后缀规则见 docs/tool-call-shape-recovery-spec.md。
+    const unavailableSuffix = emptyToolName
+      ? ""
+      : describeUnavailableTool(deps.registry, toolCall.name, deps.runtimeScope);
     const result = createErrorResult(
       toolCall,
       createCoreError(
         CoreErrorType.ToolNotFound,
         emptyToolName
           ? "Model returned an invalid tool call: tool name is empty."
-          : `Tool not found: ${toolCall.name}`,
+          : `Tool not found: ${toolCall.name}${unavailableSuffix}`,
         {
           context: { toolCallId: toolCall.id, toolName: toolCall.name },
           recoverable: false,
@@ -160,6 +171,21 @@ async function executeToolCallImpl(
       createCoreError(CoreErrorType.ToolCancelled, "Tool execution cancelled"),
     );
     telemetry?.finishCancelled("abort_signal");
+    return result;
+  }
+
+  if (isUnparsedToolInput(canonicalToolCall.input)) {
+    // 修复原因：模型参数不是合法 JSON 时原先降级成普通 {}，有必填参数的工具报「缺少参数」
+    // （原因写错），没有必填参数的工具直接拿空输入执行。现在明确拒绝执行，模型知道要重发参数。
+    // 规格：docs/tool-call-shape-recovery-spec.md。
+    const result = createErrorResult(
+      canonicalToolCall,
+      createCoreError(CoreErrorType.ToolExecutionFailed, UNPARSED_TOOL_INPUT_MESSAGE, {
+        context: { toolCallId: canonicalToolCall.id, toolName: canonicalToolCall.name },
+        recoverable: true,
+      }),
+    );
+    await emitToolCallError(deps, canonicalToolCall.id, traceContext, turnId, result.error);
     return result;
   }
 
