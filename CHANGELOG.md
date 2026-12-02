@@ -3,6 +3,204 @@
 本文件由 `scripts/release/prepare-release.mjs` 自动维护：每次发布在标题下方插入一条双语条目。
 This file is maintained by the release workflow; each release prepends a bilingual entry.
 
+## v3.22.0 — 2026-12-02
+
+## 中文
+
+版本 **v3.22.0**（2026-12-02）
+
+### 新功能
+
+- 后台子代理的 outputFile 结构化索引，冷恢复真正生效
+  - _EN:_
+    - Persist a structured { agentId, outputFile } index on background Agent tool
+- renderer 崩溃或 React 根错误后提供「重启应用」
+  - _EN:_
+    - Offer a manual "Restart app" path after a business-window renderer crash or
+- SendMessage 在 registry 未命中时从磁盘 metadata 冷恢复子代理
+  - _EN:_
+    - Add a disk-based cold restore path to SendMessage: when the runtime registry
+
+### 问题修复
+
+- 权限配置按收紧/放宽分方向合并，网络与存储按键合并
+  - _EN:_
+    - Merge permission by direction — deny lists union across layers, escalation
+- 安装事务进行中不再把 backup 当插件执行根
+  - _EN:_
+    - Prefer the committed target directory over the rollback backup while an
+- compact 后补回 todo 列表，模型不再遗忘运行中的任务
+  - _EN:_
+    - Append a todo_reminder attachment after a full compact so the model keeps the
+- 工具结果的可见状态与模型侧 is_error 保持一致
+  - _EN:_
+    - Derive the persisted tool-part status from the same isError verdict the model
+- Read 快照改存正文哈希，长会话不再因 tool metadata 膨胀
+  - _EN:_
+    - Store only contentSha256 (UTF-16LE) in the persisted read-file-state snapshot
+- 同 workspace 新建任务后立即发送，不再误走 retiring 的预热会话
+  - _EN:_
+    - Record whether the readiness status was written while the gate was enabled,
+- MCP 开关落盘失败不再翻转本地状态，同名优先级与 CLI 对齐
+  - _EN:_
+    - Roll back the local toggle state when persisting the MCP enabled override
+- 配置层合并时嵌套字段不再整体替换
+  - _EN:_
+    - Merge nested config fields key-wise instead of letting the higher layer's
+- 文件监听移出 Host 主线程，一次卡住的 open 不再停住全部 RPC
+  - _EN:_
+    - Move fs.watch setup and callbacks into a per-watcher worker thread so a
+- 划词浮层跟随滚动，不再一滚就消失
+  - _EN:_
+    - Reposition the text-selection tooltip on scroll instead of closing it, keep
+- @ 面板不再被后台候选刷新拉回开头
+  - _EN:_
+    - Only scroll the mention panel back to the selected row when the selection
+- 可恢复的工具输入错误统一带 tool_use_error 信封
+  - _EN:_
+    - Wrap recoverable ToolExecutionFailed errors in the tool_use_error envelope
+- 工具结果的 is_error 冷恢复后不再丢失
+  - _EN:_
+    - Persist the live is_error verdict on completed tool parts and read it back
+- 已结束的后台任务不再补写 Started，避免投影卡在运行中
+  - _EN:_
+    - Skip BackgroundTaskStarted when the registry entry is already terminal right
+- Read 的范围参数先修正再校验
+  - _EN:_
+    - Coerce common range-parameter mistakes (single-element arrays, numeric
+- 非法 JSON 参数不再被当成空对象执行
+  - _EN:_
+    - Mark tool input that failed JSON parsing instead of silently degrading to
+- 未知工具的错误带上可操作建议
+  - _EN:_
+    - Append an actionable hint to Tool-not-found errors: point Grep/Glob at the
+- providerCode 只接受码值形状，整段脚本不再被当成业务码
+  - _EN:_
+    - Gate provider business codes on a code-shaped pattern so a multi-line
+- 项目配置不再能拖垮用户配置或注入插件选项
+  - _EN:_
+    - Normalize an empty hook matcher, strip project-level plugins.options at
+- 标题每个会话只生成一次，冷恢复后不再覆盖
+  - _EN:_
+    - Drop "generated" from the title CAS expected sources so a cold-resumed
+- compact 摘要不再被替换串语法改写
+  - _EN:_
+    - Format the compact summary with a replacer function instead of a template
+- 重试等待纳入准入冷却，避免主循环把重试预算烧在限流期
+  - _EN:_
+    - Port the admission-cooldown retry fix from upstream a4b4445. The
+- Windows 无 Git Bash 时回落 CMD，并让模型看到 cmd.exe
+  - _EN:_
+    - Port the Windows shell selection fix from upstream a4b4445. Without Git
+
+### 其它变更
+
+- 冷恢复测试删临时目录前等待后台 resume 落定
+
+
+## English
+
+Release **v3.22.0** (2026-12-02)
+
+### Features
+
+- Persist a structured { agentId, outputFile } index on background Agent tool
+  - _中文：_
+    - 后台子代理的 outputFile 结构化索引，冷恢复真正生效
+- Offer a manual "Restart app" path after a business-window renderer crash or
+  - _中文：_
+    - renderer 崩溃或 React 根错误后提供「重启应用」
+- Add a disk-based cold restore path to SendMessage: when the runtime registry
+  - _中文：_
+    - SendMessage 在 registry 未命中时从磁盘 metadata 冷恢复子代理
+
+### Fixes
+
+- Merge permission by direction — deny lists union across layers, escalation
+  - _中文：_
+    - 权限配置按收紧/放宽分方向合并，网络与存储按键合并
+- Prefer the committed target directory over the rollback backup while an
+  - _中文：_
+    - 安装事务进行中不再把 backup 当插件执行根
+- Append a todo_reminder attachment after a full compact so the model keeps the
+  - _中文：_
+    - compact 后补回 todo 列表，模型不再遗忘运行中的任务
+- Derive the persisted tool-part status from the same isError verdict the model
+  - _中文：_
+    - 工具结果的可见状态与模型侧 is_error 保持一致
+- Store only contentSha256 (UTF-16LE) in the persisted read-file-state snapshot
+  - _中文：_
+    - Read 快照改存正文哈希，长会话不再因 tool metadata 膨胀
+- Record whether the readiness status was written while the gate was enabled,
+  - _中文：_
+    - 同 workspace 新建任务后立即发送，不再误走 retiring 的预热会话
+- Roll back the local toggle state when persisting the MCP enabled override
+  - _中文：_
+    - MCP 开关落盘失败不再翻转本地状态，同名优先级与 CLI 对齐
+- Merge nested config fields key-wise instead of letting the higher layer's
+  - _中文：_
+    - 配置层合并时嵌套字段不再整体替换
+- Move fs.watch setup and callbacks into a per-watcher worker thread so a
+  - _中文：_
+    - 文件监听移出 Host 主线程，一次卡住的 open 不再停住全部 RPC
+- Reposition the text-selection tooltip on scroll instead of closing it, keep
+  - _中文：_
+    - 划词浮层跟随滚动，不再一滚就消失
+- Only scroll the mention panel back to the selected row when the selection
+  - _中文：_
+    - @ 面板不再被后台候选刷新拉回开头
+- Wrap recoverable ToolExecutionFailed errors in the tool_use_error envelope
+  - _中文：_
+    - 可恢复的工具输入错误统一带 tool_use_error 信封
+- Persist the live is_error verdict on completed tool parts and read it back
+  - _中文：_
+    - 工具结果的 is_error 冷恢复后不再丢失
+- Skip BackgroundTaskStarted when the registry entry is already terminal right
+  - _中文：_
+    - 已结束的后台任务不再补写 Started，避免投影卡在运行中
+- Coerce common range-parameter mistakes (single-element arrays, numeric
+  - _中文：_
+    - Read 的范围参数先修正再校验
+- Mark tool input that failed JSON parsing instead of silently degrading to
+  - _中文：_
+    - 非法 JSON 参数不再被当成空对象执行
+- Append an actionable hint to Tool-not-found errors: point Grep/Glob at the
+  - _中文：_
+    - 未知工具的错误带上可操作建议
+- Gate provider business codes on a code-shaped pattern so a multi-line
+  - _中文：_
+    - providerCode 只接受码值形状，整段脚本不再被当成业务码
+- Normalize an empty hook matcher, strip project-level plugins.options at
+  - _中文：_
+    - 项目配置不再能拖垮用户配置或注入插件选项
+- Drop "generated" from the title CAS expected sources so a cold-resumed
+  - _中文：_
+    - 标题每个会话只生成一次，冷恢复后不再覆盖
+- Format the compact summary with a replacer function instead of a template
+  - _中文：_
+    - compact 摘要不再被替换串语法改写
+- Port the admission-cooldown retry fix from upstream a4b4445. The
+  - _中文：_
+    - 重试等待纳入准入冷却，避免主循环把重试预算烧在限流期
+- Port the Windows shell selection fix from upstream a4b4445. Without Git
+  - _中文：_
+    - Windows 无 Git Bash 时回落 CMD，并让模型看到 cmd.exe
+
+### Other Changes
+
+- 冷恢复测试删临时目录前等待后台 resume 落定
+
+
+---
+
+1 条提交只写了单一语言，因此只显示原文。在提交信息正文里加 `EN:` / `ZH:` 行即可同时生成两种语言。
+
+1 commit(s) were single-language and are shown as-written. Add `EN:` / `ZH:` lines to the commit body to render both languages.
+
+---
+
+提交对照 / Full diff: https://github.com/ImYoyoData/Yoyo-code/compare/v3.21.0...v3.22.0
+
 ## v3.21.0 — 2026-11-04
 
 ## 中文
