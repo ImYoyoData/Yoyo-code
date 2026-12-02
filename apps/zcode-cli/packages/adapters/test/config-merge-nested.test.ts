@@ -54,7 +54,7 @@ test("其余按键合并字段同样保留低优先级层", () => {
   assert.equal(merged.skills?.metadataBudget, 1000);
 });
 
-test("permission 仍是项目层整层替换（已知行为，未修复）", () => {
+test("permission 按方向合并：放宽类只认高层，mode 回落到低层", () => {
   const user = createPrioritizedConfig(
     { permission: { mode: "build", allowedTools: ["Read"] } },
     ConfigScope.User,
@@ -66,7 +66,8 @@ test("permission 仍是项目层整层替换（已知行为，未修复）", () 
 
   const merged = mergeConfigs(user, project);
 
-  assert.deepEqual(merged.permission, { autoApproveHighRisk: true });
-  assert.equal(merged.permission?.mode, undefined);
+  // 放宽类字段不继承低层；mode 由高层缺失时回落。
+  assert.equal(merged.permission?.autoApproveHighRisk, true);
+  assert.equal(merged.permission?.mode, "build");
   assert.equal(merged.permission?.allowedTools, undefined);
 });

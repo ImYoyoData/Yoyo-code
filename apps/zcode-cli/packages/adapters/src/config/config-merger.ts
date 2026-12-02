@@ -58,22 +58,29 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
     const previousToolConcurrency = result.toolConcurrency;
     const previousModelAnomalyGuard = result.modelAnomalyGuard;
     const previousUi = result.ui;
+    const previousPermission = result.permission;
+    const previousStorage = result.storage;
+    const previousNetwork = result.network;
     Object.assign(result, config);
 
     // Deep merge nested objects
     if (config.modelStream) {
       result.modelStream = { ...previousModelStream, ...config.modelStream };
     }
-    // permission / storage / network 按上游 needs-triage 保留整层替换：
-    // 按键合并会改变权限与存储的生效规则，需产品安全决策后再改。
+    // 权限按「收紧 / 放宽」分方向合并，不能一律按键合并，也不能一律整层替换：
+    // - disallowedTools 是禁令，跨层取并集，避免被会话级 mode 冲掉；
+    // - allowedTools / autoApproveHighRisk / allowMediumRiskInAuto 是放宽，只认最高层；
+    // - mode 由最高层决定。
+    // 规格：docs/config-nested-merge-security-spec.md。
     if (config.permission) {
-      result.permission = { ...result.permission, ...config.permission };
+      result.permission = mergePermissionConfig(previousPermission, config.permission);
     }
+    // network / storage 不构成权限边界，按键合并让用户写的代理、证书、存储路径生效。
     if (config.storage) {
-      result.storage = { ...result.storage, ...config.storage };
+      result.storage = { ...previousStorage, ...config.storage };
     }
     if (config.network) {
-      result.network = { ...result.network, ...config.network };
+      result.network = { ...previousNetwork, ...config.network };
     }
     if (config.features) {
       result.features = { ...previousFeatures, ...config.features };
@@ -231,5 +238,27 @@ export function createPrioritizedConfig(
     config,
     scope,
     priority: getScopePriority(scope),
+  };
+}
+
+type PermissionPatch = NonNullable<RuntimeConfigPatch["permission"]>;
+
+/**
+ * 权限配置按方向合并：
+ * - `disallowedTools`（收紧）跨层并集，去重后保持首次出现顺序；
+ * - 放宽类字段只取最高优先级层（本层 config）的一份；
+ * - `mode` 由本层决定，缺失时回落到低优先级层。
+ */
+function mergePermissionConfig(
+  previous: PermissionPatch | undefined,
+  next: PermissionPatch,
+): PermissionPatch {
+  const disallowedTools = [
+    ...new Set([...(previous?.disallowedTools ?? []), ...(next.disallowedTools ?? [])]),
+  ];
+  return {
+    ...next,
+    ...(disallowedTools.length > 0 ? { disallowedTools } : {}),
+    mode: next.mode ?? previous?.mode,
   };
 }

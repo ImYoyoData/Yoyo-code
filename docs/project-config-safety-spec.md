@@ -23,8 +23,9 @@
    与本文件其余嵌套字段（`plugins`、`hooks`）同一处理方式。
 4. **其它嵌套字段同样按键合并**：`modelStream`、`features`、`memory`、`skills`、`logging`、
    `toolConcurrency`、`modelAnomalyGuard`、`ui` 都在 `Object.assign` 之前保存低优先级层的值。
-5. **`permission`、`network`、`storage` 保留整层替换**：上游把这三项标为 `needs-triage`，
-   按键合并会改变权限与存储的生效规则，需产品安全决策后再改。
+5. **`permission` 按方向合并，`network` / `storage` 按键合并**：见
+   [config-nested-merge-security-spec.md](./config-nested-merge-security-spec.md)。
+   禁令类字段跨层取并集，放宽类字段只认最高层，网络与存储按用户的配置生效。
 
 ## 验收场景
 
