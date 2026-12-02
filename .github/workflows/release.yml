@@ -21,6 +21,10 @@ on:
         description: 指定版本号（例如 4.0.0，留空则按 bump 计算）
         type: string
         required: false
+      skip_macos:
+        description: 跳过 macOS（GitHub 托管 macOS runner 长时间无可用机器时使用；只发布 Windows）
+        type: boolean
+        default: false
 
 # 创建/更新 Release、推送版本提交与 tag 都需要写权限。
 permissions:
@@ -124,7 +128,11 @@ jobs:
 
   build-macos:
     needs: prepare
-    if: needs.prepare.outputs.should_release == 'true'
+    # workflow_dispatch 可以选择跳过 macOS：macos-26 在 2026-12-02 出现过长时间分不到 runner，
+    # 排队超时被取消会把整个发布卡在草稿。push 触发时 inputs 为空，默认照常构建。
+    if: >-
+      needs.prepare.outputs.should_release == 'true' &&
+      inputs.skip_macos != true
     # macos-14 已退役；macos-15 在 2026-11-02 长时间无 runner 可分配，
     # 改用当前 GA 的 macOS 26 arm64 镜像。
     runs-on: macos-26
@@ -300,7 +308,12 @@ jobs:
   finalize:
     needs: [prepare, build-macos, build-windows]
     # 没有新提交时 build 两个 job 会被跳过，GitHub 仍会认为依赖已满足，这里必须自己再判一次。
-    if: needs.prepare.outputs.should_release == 'true'
+    # 跳过 macOS 时它同样被跳过，因此只要求需要的构建成功、且至少有一个平台真的产出安装包。
+    if: >-
+      always() &&
+      needs.prepare.outputs.should_release == 'true' &&
+      needs.build-windows.result == 'success' &&
+      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
