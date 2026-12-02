@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ReadOutputSchema } from "@zcode/contracts";
 import { createReadFileStateKey } from "./read-file-state.js";
 import type { ReadFileStateEntry, ReadFileStateMap } from "./types.js";
@@ -9,7 +10,10 @@ export interface PersistedReadFileStateMetadata {
   schemaVersion: typeof READ_FILE_STATE_METADATA_SCHEMA_VERSION;
   tool: PersistedReadFileStateTool;
   path: string;
-  content: string;
+  /** 新快照：正文的 sha256（UTF-16LE）。旧快照可能只有 content。 */
+  contentSha256?: string;
+  /** 旧快照保存的正文；新快照不再写。 */
+  content?: string;
   offset?: number;
   limit?: number;
   isPartialView: boolean;
@@ -59,11 +63,16 @@ export function createReadFileStateMetadataFromEntry(input: {
     return undefined;
   }
 
+  // 修复原因：快照原先保存 live 记录的完整正文。Edit 每次成功都存一份修改后的整份文件、
+  // 没有大小上限，长会话的 tool part 会被快照撑大（上游实测 745 MiB 里 704 MiB 是工具 metadata）。
+  // 恢复后正文只用于 strict full read 在 mtime 前进时判断内容是否相同，而哈希足以完成这件事。
+  // 新快照只存 contentSha256，旧快照仍可读（带 content 的按旧规则恢复）。
+  // 规格：docs/read-file-state-metadata-spec.md。
   return {
     schemaVersion: READ_FILE_STATE_METADATA_SCHEMA_VERSION,
     tool: input.toolName,
     path: entry.path,
-    content: entry.content,
+    contentSha256: sha256Utf16Le(entry.content),
     ...(entry.offset === undefined ? {} : { offset: entry.offset }),
     ...(entry.limit === undefined ? {} : { limit: entry.limit }),
     isPartialView: entry.isPartialView,
@@ -72,6 +81,14 @@ export function createReadFileStateMetadataFromEntry(input: {
     mtimeMs: entry.mtimeMs,
     sizeBytes: entry.sizeBytes,
   };
+}
+
+/**
+ * 按 UTF-16LE 编码计算 sha256。不用 UTF-8：UTF-8 会把孤立代理字符都换成 U+FFFD，
+ * 只差一个孤立代理字符的两份正文会得到相同哈希。
+ */
+export function sha256Utf16Le(content: string): string {
+  return createHash("sha256").update(Buffer.from(content, "utf16le")).digest("hex");
 }
 
 export function parseReadFileStateMetadata(
@@ -87,6 +104,8 @@ export function parseReadFileStateMetadata(
   if (!isPersistedReadFileStateTool(tool)) return undefined;
 
   const path = stringField(readState, "path");
+  const contentSha256 = stringField(readState, "contentSha256");
+  // 旧快照带正文；新快照只有哈希。两个都没有时不恢复。
   const content = stringField(readState, "content");
   const readAtMs = numberField(readState, "readAtMs");
   const isPartialView = booleanField(readState, "isPartialView");
@@ -95,7 +114,7 @@ export function parseReadFileStateMetadata(
   const sizeBytes = numberField(readState, "sizeBytes");
   if (
     !path ||
-    content === undefined ||
+    (contentSha256 === undefined && content === undefined) ||
     readAtMs === undefined ||
     isPartialView === undefined ||
     !revisionId ||
@@ -111,7 +130,8 @@ export function parseReadFileStateMetadata(
     schemaVersion: READ_FILE_STATE_METADATA_SCHEMA_VERSION,
     tool,
     path,
-    content,
+    ...(contentSha256 === undefined ? {} : { contentSha256 }),
+    ...(content === undefined ? {} : { content }),
     ...(offset === undefined ? {} : { offset }),
     ...(limit === undefined ? {} : { limit }),
     isPartialView,
