@@ -3,6 +3,34 @@
 本文件由 `scripts/release/prepare-release.mjs` 自动维护：每次发布在标题下方插入一条双语条目。
 This file is maintained by the release workflow; each release prepends a bilingual entry.
 
+## v3.22.2 — 2026-12-02
+
+## 中文
+
+版本 **v3.22.2**（2026-12-02）
+
+### 其它变更
+
+- 支持 workflow_dispatch 跳过 macOS，只发布 Windows
+  - _EN:_
+    - Add a skip_macos workflow_dispatch input and relax finalize's job condition
+
+
+## English
+
+Release **v3.22.2** (2026-12-02)
+
+### Other Changes
+
+- Add a skip_macos workflow_dispatch input and relax finalize's job condition
+  - _中文：_
+    - 支持 workflow_dispatch 跳过 macOS，只发布 Windows
+
+
+---
+
+提交对照 / Full diff: https://github.com/ImYoyoData/Yoyo-code/compare/v3.22.1...v3.22.2
+
 ## v3.22.1 — 2026-12-02
 
 ## 中文
