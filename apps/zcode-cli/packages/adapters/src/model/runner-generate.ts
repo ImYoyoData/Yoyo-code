@@ -35,6 +35,7 @@ import { canRetryEmptyCompletion, scheduleEmptyCompletionRetry } from "./empty-c
 import {
   calculateRetryDelay,
   logRetryDelayDecision,
+  retryDelayWithAdmissionCooldown,
   sleep,
   toAdapterError,
 } from "./runner-retry.js";
@@ -259,10 +260,12 @@ export async function runGenerateText(input: {
         emptyCompletionRetryCount += 1;
         await scheduleEmptyCompletionRetry({
           abortSignal: input.request.abortSignal,
+          admission,
           attempt,
           completedAt,
           errorPhase: "response",
           logger: input.logger,
+          modelRequestAdmission: input.request.modelRequestAdmission,
           requestHeaders,
           requestStatusSink: input.request.statusSink,
           responseHeaders,
@@ -467,12 +470,20 @@ export async function runGenerateText(input: {
         continue;
       }
 
-      const delayMs =
+      // off-peak 排队有自己的服务端协议，等待不叠加冷却；普通重试取 max(本地退避, 准入端口的剩余冷却)。
+      const { admissionCooldownMs, backoffMs, delayMs } =
         offPeak?.kind === "queued"
-          ? offPeak.delayMs
-          : calculateRetryDelay(input.retry, retryBudgetAttempt, failure.retryAfterMs);
+          ? { admissionCooldownMs: 0, backoffMs: offPeak.delayMs, delayMs: offPeak.delayMs }
+          : retryDelayWithAdmissionCooldown({
+              admission: input.request.modelRequestAdmission,
+              backoffMs: calculateRetryDelay(input.retry, retryBudgetAttempt, failure.retryAfterMs),
+              jitter: input.retry.jitter,
+              statusContext,
+            });
       logRetryDelayDecision({
+        admissionCooldownMs,
         attempt,
+        backoffMs,
         canRetry,
         delayMs,
         failure,

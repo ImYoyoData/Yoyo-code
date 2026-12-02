@@ -58,6 +58,7 @@ import { detectProviderBusinessFinishError } from "./provider-finish-business-er
 import {
   calculateRetryDelay,
   logRetryDelayDecision,
+  retryDelayWithAdmissionCooldown,
   sleep,
   TerminalStreamChunkError,
   toAdapterError,
@@ -797,12 +798,20 @@ export async function* runStreamText(input: {
         });
       }
 
-      const delayMs =
+      // off-peak 排队有自己的服务端协议，等待不叠加冷却；普通重试取 max(本地退避, 准入端口的剩余冷却)。
+      const { admissionCooldownMs, backoffMs, delayMs } =
         offPeak?.kind === "queued"
-          ? offPeak.delayMs
-          : calculateRetryDelay(input.retry, retryBudgetAttempt, failure.retryAfterMs);
+          ? { admissionCooldownMs: 0, backoffMs: offPeak.delayMs, delayMs: offPeak.delayMs }
+          : retryDelayWithAdmissionCooldown({
+              admission: input.request.modelRequestAdmission,
+              backoffMs: calculateRetryDelay(input.retry, retryBudgetAttempt, failure.retryAfterMs),
+              jitter: input.retry.jitter,
+              statusContext,
+            });
       logRetryDelayDecision({
+        admissionCooldownMs,
         attempt,
+        backoffMs,
         canRetry: failureDecision.canRetry,
         delayMs,
         failure,
@@ -1311,12 +1320,24 @@ async function handleStreamErrorEvent(
     });
   }
 
-  const delayMs =
+  // 与 generate / stream 外层同一条规则：off-peak 排队不叠加冷却，普通重试取 max(本地退避, 剩余冷却)。
+  const { admissionCooldownMs, backoffMs, delayMs } =
     offPeak?.kind === "queued"
-      ? offPeak.delayMs
-      : calculateRetryDelay(input.input.retry, input.retryBudgetAttempt, failure.retryAfterMs);
+      ? { admissionCooldownMs: 0, backoffMs: offPeak.delayMs, delayMs: offPeak.delayMs }
+      : retryDelayWithAdmissionCooldown({
+          admission: input.input.request.modelRequestAdmission,
+          backoffMs: calculateRetryDelay(
+            input.input.retry,
+            input.retryBudgetAttempt,
+            failure.retryAfterMs,
+          ),
+          jitter: input.input.retry.jitter,
+          statusContext,
+        });
   logRetryDelayDecision({
+    admissionCooldownMs,
     attempt: input.attempt,
+    backoffMs,
     canRetry: failureDecision.canRetry,
     delayMs,
     failure,
