@@ -2296,7 +2296,12 @@ export function createLocalServices(options: {
     .register(ICuaPermissionService, cuaPermissionService)
     .register(ICuaPipSessionService, cuaPipSessionService)
     .register(IConversationShareService, conversationShareService)
-    .register(IFileWatcherService, createFileWatcherService())
+    // 桌面端 tsup 把本包内联进 host 产物，worker 入口由它显式产出到 out/watchWorker.js；
+    // 这个模块文件的运行时位置是 out/host/index.js，所以入口在上一级。
+    // 规格：docs/file-watcher-offload-spec.md。
+    .register(IFileWatcherService, createFileWatcherService({
+      resolveWatchWorkerUrl: () => new URL("../watchWorker.js", import.meta.url),
+    }))
     .register(
       IUsageStatsService,
       createUsageStatsService({
