@@ -34,13 +34,12 @@
    `outcome` ∈ `snapshot_rebuilt` / `not_in_transcript` / `no_metadata` / `metadata_mismatch` /
    `may_be_running_elsewhere`。
 
-## 已知限制
+## 索引来源
 
-父 transcript（`messageHistory` 与持久化 tool part）只保留 `formatAgentOutputForModel` 生成的模型
-可见文本（`agentId:` / `output_file:` 行），没有结构化的 agentId → outputFile 字段。因此
-`createDefaultSubagentPort` 的 `resolveAgentOutputFile` 目前恒返回 `undefined`：冷恢复机制在 runner
-层就绪并有测试覆盖，但要真正生效，需要先给 Agent tool result 增加结构化索引（例如把 `outputFile`
-写入 tool part metadata）。不从文本正则猜测。
+冷恢复需要的 `agentId → outputFile` 索引不再靠模型可见文本，而是 tool part 的
+`metadata.subagent` 结构化字段（写入与读取规则见
+[subagent-output-file-index-spec.md](./subagent-output-file-index-spec.md)）。父会话 resume 时
+从**全部消息**重建内存 Map；旧会话没有该字段时按 `not_in_transcript` 处理，不从文本正则猜测。
 
 ## 验收场景
 
