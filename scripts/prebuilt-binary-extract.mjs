@@ -39,14 +39,13 @@ export function extractPrebuiltArchive({ archivePath, archiveExt, extractDir, cw
   mkdirSync(extractDir, { recursive: true });
   if (archiveExt === "zip") {
     if (process.platform === "win32") {
-      runCommand("powershell.exe", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        `Expand-Archive -LiteralPath '${archivePath.replaceAll("'", "''")}' -DestinationPath '${extractDir.replaceAll("'", "''")}' -Force`,
-      ]);
+      // 修复原因：原先用 powershell.exe 的 Expand-Archive。它在 Windows PowerShell 5.1 下可用，
+      // 但在 PowerShell 7 的 Archive 模块里会调用不存在的 ZipFileExtensions.ExtractToDirectory
+      // 三参数重载，抛 MethodCountCouldNotFindBest，整个 Windows 发布构建失败。
+      // 改用系统自带的 bsdtar（Windows/System32/tar.exe，Win10 1803+），它支持 zip 且与
+      // PowerShell 版本无关。不能直接用 "tar"：PATH 里的 tar 常是 Git 的 GNU tar，不认 zip。
+      const systemTar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+      runCommand(systemTar, ["-xf", archivePath, "-C", extractDir]);
       return;
     }
 
