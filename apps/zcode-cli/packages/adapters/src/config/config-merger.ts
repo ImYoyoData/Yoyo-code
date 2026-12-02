@@ -42,6 +42,12 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
         : inputConfig;
     const previousHooks = result.hooks;
     const previousPlugins = result.plugins;
+    // 修复原因：下面的展开发生在 Object.assign 之后，那时 result.skillOverrides 已是本层的值，
+    // 用户和项目各停用一个 skill 时只剩项目的那个。开关按路径合并，先留下低优先级层的值。
+    // 其余嵌套字段（permission、network、storage 等）同样被整体替换，改动会改变权限与存储的
+    // 生效规则，另行决定。规格：docs/project-config-safety-spec.md。
+    const previousSkillOverrides = result.skillOverrides;
+    const previousCommandOverrides = result.commandOverrides;
     Object.assign(result, config);
 
     // Deep merge nested objects
@@ -120,13 +126,13 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
     }
     if (config.skillOverrides) {
       result.skillOverrides = {
-        ...result.skillOverrides,
+        ...previousSkillOverrides,
         ...config.skillOverrides,
       };
     }
     if (config.commandOverrides) {
       result.commandOverrides = {
-        ...result.commandOverrides,
+        ...previousCommandOverrides,
         ...config.commandOverrides,
       };
     }

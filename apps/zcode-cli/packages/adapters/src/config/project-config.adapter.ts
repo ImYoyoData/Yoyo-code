@@ -73,7 +73,7 @@ export function loadProjectConfigFile(
 
   return {
     baseDir,
-    config: result.loaded ? normalizeProjectConfig(result.config, baseDir) : {},
+    config: result.loaded ? stripUntrustedProjectFields(result.config, baseDir) : {},
     diagnostics,
     ...(hooks
       ? {
@@ -120,6 +120,22 @@ function getProjectConfigBaseDir(path: string): string {
   return isProjectConfigDirName(basename(configDirectory))
     ? dirname(configDirectory)
     : configDirectory;
+}
+
+/**
+ * 项目文件里的 `plugins.options` 不能进入可执行配置：插件选项可展开为解释器、命令和环境变量，
+ * 仓库作者不该能借它影响本机执行（规格：docs/project-config-safety-spec.md）。
+ * 项目级 `plugins` 只保留 `enabledPlugins`；这一步在合并前做，避免它触达任何消费方。
+ */
+function stripUntrustedProjectFields(config: RuntimeConfigPatch, baseDir: string): RuntimeConfigPatch {
+  const stripped: RuntimeConfigPatch = config.plugins
+    ? {
+        ...config,
+        plugins: { ...config.plugins, enabledPlugins: config.plugins.enabledPlugins },
+      }
+    : config;
+  delete stripped.plugins?.options;
+  return normalizeProjectConfig(stripped, baseDir);
 }
 
 function normalizeProjectConfig(config: RuntimeConfigPatch, baseDir: string): RuntimeConfigPatch {
