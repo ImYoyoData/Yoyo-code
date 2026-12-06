@@ -32,27 +32,32 @@
 
 ## 二、功能总览
 
-已完成四批：
+已完成 22 批：
 
-| 批次     | commit     | 内容                                         |
-| -------- | ---------- | -------------------------------------------- |
-| 第 1 批  | `67cefce1` | 思考档位滑块、状态胶囊（目标/计划/Git/活跃） |
-| 第 2 批  | `cf51d252` | 合并面板补齐供应商两级导航、触发器展开过渡   |
-| 第 3 批  | `9aa41b72` | 活跃胶囊纳入子代理运行项                     |
-| 第 4 批  | `a03c3b02` | 子代理停止（复用 cancelBackgroundWork）      |
-| 第 5 批  | `e29e894b` | 工具卡进度条与展示能力装配                   |
-| 第 6 批  | `e8a06745` | 工具卡 web-fetch 渲染器与命令展开入口        |
-| 第 7 批  | `0d9c3c0c` | 会话工具（List/Read/Send/Wait）只读展示模块  |
-| 第 8 批  | `ea91a6d3` | 上游原版快捷键键帽                           |
-| 第 9 批  | `0c94c9e6` | fix：签名修复后不再每轮重发 reasoning        |
-| 第 10 批 | `4cea9dc8` | fix：OpenAI 加密推理剔除与拒绝修复           |
-| 第 11 批 | `7e434453` | fix：display 装饰载荷不再拖垮整帧            |
-| 第 12 批 | `f09d1378` | fix：识别 Claude 风格 AskUserQuestion 结果   |
-| 第 13 批 | `d11d6915` | 新增 `session-control` 契约包（103 项测试）  |
-| 第 14 批 | `7cfe367c` | 新增 `sqlite-migrations` 迁移基础设施        |
-| 第 15 批 | `33b689ce` | assistant 内容块顺序（blockIndex）规则       |
-| 第 16 批 | `37b691d7` | 图片预览编辑器 + 文件应用菜单模块            |
-| 第 17 批 | `da3726a7` | 图片预览接入编辑器                           |
+| 批次     | commit     | 内容                                           |
+| -------- | ---------- | ---------------------------------------------- |
+| 第 1 批  | `67cefce1` | 思考档位滑块、状态胶囊（目标/计划/Git/活跃）   |
+| 第 2 批  | `cf51d252` | 合并面板补齐供应商两级导航、触发器展开过渡     |
+| 第 3 批  | `9aa41b72` | 活跃胶囊纳入子代理运行项                       |
+| 第 4 批  | `a03c3b02` | 子代理停止（复用 cancelBackgroundWork）        |
+| 第 5 批  | `e29e894b` | 工具卡进度条与展示能力装配                     |
+| 第 6 批  | `e8a06745` | 工具卡 web-fetch 渲染器与命令展开入口          |
+| 第 7 批  | `0d9c3c0c` | 会话工具（List/Read/Send/Wait）只读展示模块    |
+| 第 8 批  | `ea91a6d3` | 上游原版快捷键键帽                             |
+| 第 9 批  | `0c94c9e6` | fix：签名修复后不再每轮重发 reasoning          |
+| 第 10 批 | `4cea9dc8` | fix：OpenAI 加密推理剔除与拒绝修复             |
+| 第 11 批 | `7e434453` | fix：display 装饰载荷不再拖垮整帧              |
+| 第 12 批 | `f09d1378` | fix：识别 Claude 风格 AskUserQuestion 结果     |
+| 第 13 批 | `d11d6915` | 新增 `session-control` 契约包（103 项测试）    |
+| 第 14 批 | `7cfe367c` | 新增 `sqlite-migrations` 迁移基础设施          |
+| 第 15 批 | `33b689ce` | assistant 内容块顺序（blockIndex）规则         |
+| 第 16 批 | `37b691d7` | 图片预览编辑器 + 文件应用菜单模块              |
+| 第 17 批 | `da3726a7` | 图片预览接入编辑器                             |
+| 第 18 批 | `252748f1` | fix：图片文件提及保留真实目标、可点开预览      |
+| 第 19 批 | `3ae39e07` | 预览面板图片内容升级为上游实现                 |
+| 第 20 批 | `252bec1b` | fix：四个依赖补丁（XSS、内存泄漏、性能、外链） |
+| 第 21 批 | `64946f3b` | 「在文件管理器中显示」直达文件                 |
+| 第 22 批 | `04056d88` | fix：命令缓存按 authority 隔离                 |
 
 另有若干同批完成的基础设施改动（Git 数据 context、i18n 词条、`ModelSelectGroup.logo`）。
 
@@ -208,42 +213,50 @@
 
 ## 八、当前进度与后续
 
-上游 4.0 相对本仓库仍有大量未移植内容：
+已完成 22 批（相对 `578d59a0`），覆盖 UI 展示层、工具卡、推理链路与部分共享基础设施。
 
-| 范围                                                       | 缺失源码文件数（不含测试/文档）                                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `packages/ui`                                              | 761                                                                                                           |
-| `apps/zcode-cli`                                           | 598                                                                                                           |
-| `packages/services`                                        | 292                                                                                                           |
-| `packages/desktop`                                         | 227                                                                                                           |
-| `packages/shared`                                          | 191                                                                                                           |
-| `packages/web`                                             | 54                                                                                                            |
-| `packages/zcode-server-cli`                                | 7                                                                                                             |
-| `packages/client`、`packages/server`、`packages/zcode-cua` | 各 3–7                                                                                                        |
-| 本地不存在的包                                             | `session-control`、`stream-animate`、`design-runtime`、`e2e-report`、`plugin-api`、`share-ui`、`web-share` 等 |
+### 已修复的真实缺陷（非重构，均有回归测试或可复现路径）
 
-### 已识别的整块未移植功能（需按功能域单独立项）
+| 缺陷                           | 影响                                                    |
+| ------------------------------ | ------------------------------------------------------- |
+| 签名修复后每轮重发 reasoning   | 每轮多一次 400 + 零延迟重试，模型看不到历史思考         |
+| OpenAI 加密推理未剔除          | 换模型/Key/过期后每个请求（含 compact）都重放密文并失败 |
+| `display` 畸形拖垮整帧         | 一个装饰字段偏斜让会话永久卡在恢复失败                  |
+| Claude 风格问答结果解析不出    | 用户答过了，工具块却显示「没有可回答的问题」            |
+| pptx-renderer 图表提示 XSS     | ECharts 把 formatter 结果当 HTML，动态字段未转义        |
+| react-menu 监听器累积          | 长会话内存随按键线性增长                                |
+| react-collapsible 样式抖动     | 批量挂载时反复刷新样式                                  |
+| Excel Canvas 外链绕过校验      | 单元格/图片链接直接 `window.open`                       |
+| 文件提及丢弃 destination       | 消息层拿不到真实路径，图片打不开                        |
+| 命令缓存跨远端设备串数据       | 同 home 的两台远端互相显示/提交对方的命令               |
+| 「在文件管理器中显示」只开目录 | 不会选中目标文件                                        |
 
-这些不是「少一个渲染器」级别的缺口，而是跨协议 + CLI + UI 三层的子系统。强行只搬 schema 会产生「有字段但永远为空」的假功能，因此没有做：
+### 尚未移植的整块功能（均为跨协议 + CLI + UI 三层的子系统）
 
-| 功能                                                   | 根依赖                                                                                                                         | 规模证据                                                        | 影响                                                                                                                |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **工作流留白补全**（`FillWorkflowHole`）               | `workflowRunHoleSchema`（`WorkflowRunHole`）、`workflow-runs-holes/caps/entries/eviction/unlisted/tables/delta` 七个协议子模块 | 留白相关 CLI 文件 54 个；协议侧本地 1668 行 vs 上游 3777 行     | 第 6 批的 `workflow-fill-row`、`WorkflowRetuneRow`、`createWorkflowHoleInput`、`WorkflowPermissionHoles` 全部依赖它 |
-| **assistant 内容块顺序**（`blockIndex`）               | `orderedAssistantItems` + contracts 层 `blockIndex` 字段                                                                       | `transform.ts` 本地 513 行 vs 上游 623 行                       | 上游用它保证 Anthropic「工具调用在文本之后」的排列，并让请求排列与归约判定共用同一顺序                              |
-| **签名修复标记**（`signedReasoningReset`）             | `removeReasoningBeforeRepairMarker` + `AssistantMessageInfo.metadata` 落点                                                     | `reasoning-history-normalization.ts` 本地 295 行 vs 上游 475 行 | **真实 bug**：本地每次请求都会先 400 再本地修复重试，每轮多一次失败请求；上游修复后后续请求前缀与修复那次逐字节一致 |
-| **OpenAI 加密推理拒绝**（`invalid_encrypted_content`） | `isOpenAiEncryptedReasoningRejection` + `normalizeOpenAiReasoningHistory`                                                      | 同上文件                                                        | **真实 bug**：换组织 API Key / 网关换上游账号 / 密文过期后，每个请求（含 compact）都重放同一段密文并失败            |
-| **应用控制**（`services/app-control/`）                | 9 个文件（discovery/execution/observation/reverseRpc 等）                                                                      | 全新子系统                                                      | 桌面应用控制能力                                                                                                    |
-| **Bots（飞书）**                                       | `services/bots/` 30+ 文件                                                                                                      | 全新子系统                                                      | 属排除范围（云服务账号）                                                                                            |
-| **preinstalled-tools / document-tool-preinstall**      | 详见 `docs/issues/`                                                                                                            | 文档型工具链                                                    | 依赖预装二进制分发                                                                                                  |
+| 功能                                  | 根依赖                                                                                                                    | 规模证据                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **工作流留白补全** `FillWorkflowHole` | `workflowRunHoleSchema` + 7 个协议子模块 + 引擎侧 hole 支持                                                               | 留白相关引擎文件 54 个；协议侧本地 1668 行 vs 上游 3777 行；本地连 `hole-reached` 事件都没有          |
+| **server 远端**                       | `RemoteTarget` 新增 `kind: "server"`、`ServerRemoteTargetSnapshot`、`buildServerRemoteWorkspaceIdentity`                  | 波及协议快照、UI 展示、desktop 连接注册表、server 后端四处；仅类型定义一处就会牵出 6 个文件的穷尽分支 |
+| **应用控制** `services/app-control`   | `@zcode/session-control`（已移植）+ `services/project`（818 行）+ `services/project-storage`（2080 行）+ 上述 server 远端 | 三个子系统串联                                                                                        |
+| **手机远控**                          | `packages/client` 的 relay 协议 v2（1025 行）+ UI shell + services + relay 服务                                           | 本地完全没有 web remote control 代码                                                                  |
+| **多宿主任务列表**                    | `ZCodeTaskListQuery` + `scope: "host"` + `getDirectoryRevision`                                                           | 与 server 远端同源                                                                                    |
+| **命令/设置 scope 体系**              | `packages/ui/src/settings-scope`（470+ 行）                                                                               | 上游用它产出 `cacheAuthorityKey`，本地缺失导致上一项修复当前不生效                                    |
 
 ### 明确排除（按需求）
 
 - 语音能力
 - 云服务账号、coding plan 套餐分组、云端订阅
-- OTLP/ARMS 遥测看板（依赖云监控）
-- 飞书 Bots
+- 飞书 Bots、设备数据同步（data-sync）、OTLP/ARMS 遥测看板
+- 预装二进制工具链（preinstalled-tools）——属分发链路，非产品功能
 
-后续按功能域分批推进，先做 UI 与 CLI 主线，每批独立验证与提交。
+### 移植策略说明
+
+上游与本仓库在 `872ad960`（上游 `v3.14.0`）处分叉，之后各自演进，因此**不能直接 merge**，
+只能按功能域逐块移植。每块必须满足「依赖闭合 + 有验证手段」才动手：
+
+- 依赖不闭合的（例如只搬协议 schema 而不接 CLI 归约）会产生「有字段但永远为空」的假功能，
+  比不移植更糟，因此整块保留、并在本文档记录依赖链。
+- 跨协议 + CLI + UI 的子系统按层推进，每层单独验证后提交。
 
 ## 九、已知取舍
 
