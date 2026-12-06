@@ -3,6 +3,66 @@
 本文件由 `scripts/release/prepare-release.mjs` 自动维护：每次发布在标题下方插入一条双语条目。
 This file is maintained by the release workflow; each release prepends a bilingual entry.
 
+## v3.24.0 — 2026-12-06
+
+## 中文
+
+版本 **v3.24.0**（2026-12-06）
+
+### 新功能
+
+- 「在文件管理器中显示」直达文件而非只开目录
+- 预览面板图片内容升级为上游 4.0 实现
+- 图片预览接入编辑器，改用上游 4.0 的预览面实现
+- 移植图片预览编辑器与文件应用菜单模块
+- 移植 assistant 内容块顺序（blockIndex）规则
+
+### 问题修复
+
+- 命令缓存按 authority 隔离，同 home 的多台远端不再串数据
+- 移植上游 4.0 的四个依赖补丁（XSS、内存泄漏、性能、外链绕过）
+- 图片文件提及保留真实目标，可在消息里点开预览
+
+### 文档
+
+- 汇总 22 批移植成果、11 条已修缺陷与剩余子系统依赖链
+- 补齐第 15-17 批（blockIndex、图片预览编辑器）
+
+
+## English
+
+Release **v3.24.0** (2026-12-06)
+
+### Features
+
+- 「在文件管理器中显示」直达文件而非只开目录
+- 预览面板图片内容升级为上游 4.0 实现
+- 图片预览接入编辑器，改用上游 4.0 的预览面实现
+- 移植图片预览编辑器与文件应用菜单模块
+- 移植 assistant 内容块顺序（blockIndex）规则
+
+### Fixes
+
+- 命令缓存按 authority 隔离，同 home 的多台远端不再串数据
+- 移植上游 4.0 的四个依赖补丁（XSS、内存泄漏、性能、外链绕过）
+- 图片文件提及保留真实目标，可在消息里点开预览
+
+### Documentation
+
+- 汇总 22 批移植成果、11 条已修缺陷与剩余子系统依赖链
+- 补齐第 15-17 批（blockIndex、图片预览编辑器）
+
+
+---
+
+10 条提交只写了单一语言，因此只显示原文。在提交信息正文里加 `EN:` / `ZH:` 行即可同时生成两种语言。
+
+10 commit(s) were single-language and are shown as-written. Add `EN:` / `ZH:` lines to the commit body to render both languages.
+
+---
+
+提交对照 / Full diff: https://github.com/ImYoyoData/Yoyo-code/compare/v3.23.0...v3.24.0
+
 ## v3.23.0 — 2026-12-06
 
 ## 中文
