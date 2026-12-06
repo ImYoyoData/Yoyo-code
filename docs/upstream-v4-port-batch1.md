@@ -1,16 +1,16 @@
-# 上游 4.0 移植说明（第一批：思考档位滑块 + 状态胶囊）
+# 上游 4.0 移植说明（第 1–3 批：合并面板 + 状态胶囊）
 
-本文记录第一批从上游 ZCode 4.0 移植的功能，包括来源、具体改动、涉及文件与当前进度。
+本文记录从上游 ZCode 4.0 分三批移植的功能，包括来源、具体改动、涉及文件与当前进度。
 
 ## 一、来源
 
-| 项目           | 内容                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| 仓库地址       | <https://github.com/zai-org/ZCode>                                                            |
-| 参考 commit    | [`a4b4445`](https://github.com/zai-org/ZCode/commit/a4b4445141eb7d3b3e99eada9292775383bfc44e) |
-| commit 说明    | `chore: sync ZCode source v4.0.0`（即 `v4.0.0` tag）                                          |
-| 本仓库对应改动 | `67cefce1`（分支 `feat/composer-thought-slider-status-capsules`）                             |
-| 本仓库基线     | `578d59a0`（`v3.22.2`）                                                                       |
+| 项目        | 内容                                                                                                  |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| 仓库地址    | <https://github.com/zai-org/ZCode>                                                                    |
+| 参考 commit | [`a4b4445`](https://github.com/zai-org/ZCode/commit/a4b4445141eb7d3b3e99eada9292775383bfc44e)         |
+| commit 说明 | `chore: sync ZCode source v4.0.0`（即 `v4.0.0` tag）                                                  |
+| 本仓库基类  | `578d59a0`（`v3.22.2`）                                                                               |
+| 本仓库改动  | `67cefce1`、`526b4710`、`cf51d252`、`9aa41b72`（分支 `feat/composer-thought-slider-status-capsules`） |
 
 ### 关于两边的关系
 
@@ -32,12 +32,15 @@
 
 ## 二、功能总览
 
-第一批完成两块用户可见功能：
+已完成三批：
 
-1. **思考难度滑块** —— 选择思考档位时出现的离散滑杆
-2. **发送后状态胶囊** —— 发送聊天后，输入框上方展示活跃分支、改动文件、正在执行的条目
+| 批次    | commit     | 内容                                         |
+| ------- | ---------- | -------------------------------------------- |
+| 第 1 批 | `67cefce1` | 思考档位滑块、状态胶囊（目标/计划/Git/活跃） |
+| 第 2 批 | `cf51d252` | 合并面板补齐供应商两级导航、触发器展开过渡   |
+| 第 3 批 | `9aa41b72` | 活跃胶囊纳入子代理运行项                     |
 
-另有若干同批完成的基础设施改动（Git 数据 context、i18n 词条）。
+另有若干同批完成的基础设施改动（Git 数据 context、i18n 词条、`ModelSelectGroup.logo`）。
 
 ## 三、思考难度滑块
 
@@ -132,7 +135,47 @@
 
 与上游一致（`statusCapsules = !isDraft ? ... : null`）：草稿态还没有会话，没有"发送后"的运行态可展示。这也正是需求描述的「发送聊天过后才出现」。
 
-## 五、验证记录
+## 五、第二批：供应商两级导航与触发器过渡
+
+### 5.1 功能行为
+
+- 合并面板顶部出现**供应商行**：图标 + 名称 + 接入标签（如「API」「团队」）+ 右侧子菜单箭头
+- 桌面端：鼠标悬停即展开供应商子面板，点击或 `ArrowRight` 进入；离开标题、子面板与两者间隙后关闭
+- 窄屏（<640px）：点击整行进入供应商列表，列表上方显示「返回」
+- 悬停展开不抢搜索框焦点（打开时不自动聚焦子面板）
+- 切换供应商后清空搜索词；目录晚到的供应商仍可浏览
+- 触发器展开时内容上移淡出、换成「选择模型」，关闭时反向恢复；尊重 `prefers-reduced-motion`
+
+### 5.2 涉及文件
+
+| 文件                                                               | 类型 | 说明                                                                 |
+| ------------------------------------------------------------------ | ---- | -------------------------------------------------------------------- |
+| `packages/ui/src/chat-input-toolbar/ComposerProviderMenu.tsx`      | 新增 | 供应商行与子面板：悬停几何判定、偏移补偿、窄屏返回、RovingFocus 导航 |
+| `packages/ui/src/chat-input-toolbar/ComposerTriggerTransition.tsx` | 新增 | 触发器展开态切换动画（motion/react）                                 |
+| `packages/ui/src/chat-input-toolbar/ComposerModelMenu.tsx`         | 修改 | 接入供应商菜单；切换只做导航并复用唯一选模链路                       |
+| `packages/ui/src/ModelConfigSelect.tsx`                            | 修改 | `ModelSelectGroup` 补 `logo`；展开时显示「选择模型」；接入触发器过渡 |
+| `packages/ui/src/v4/composer/V4ComposerToolbar.tsx`                | 修改 | 补 `providerLabel` 文案                                              |
+
+## 六、第三批：活跃胶囊纳入子代理
+
+### 6.1 功能行为
+
+- 活跃胶囊的计数与列表现在包含**正在运行的子代理**
+- 子代理行显示标题、`blocked` 标记、实时耗时，可点击打开右侧子标签
+- 与后台命令、工作流并列，三者共用同一展开面板
+
+### 6.2 涉及文件
+
+| 文件                                       | 类型 | 说明                                                             |
+| ------------------------------------------ | ---- | ---------------------------------------------------------------- |
+| `packages/ui/src/v4/ComposerStatusBar.tsx` | 修改 | 增加 `runningSubagents` 与 `onOpenSubagentSession`，渲染子代理行 |
+| `packages/ui/src/v4/SessionPane.tsx`       | 修改 | 传入 `subagents.running` 与打开回调                              |
+
+### 6.3 数据来源
+
+复用 `buildConversationStatusPanelModel` 已有的联接：`backgroundWorks` 中 `kind === "subagent"` 的项按**唯一 `childSessionId`** 与 `snapshot.subagents.running` 匹配，得到可取消控制权。重复或缺失身份时宁可不显示控制，也不按标题/时间猜测。
+
+## 七、验证记录
 
 实际执行的验证：
 
@@ -149,7 +192,7 @@
 - 当前环境没有可用模型，滑杆未进入可交互态（`data-disabled` 且档位为空属预期）
 - 胶囊需要真实会话与实时运行项，草稿态按设计不渲染，未做完整的交互回归
 
-## 六、当前进度与后续
+## 八、当前进度与后续
 
 第一批完成上述两块功能。上游 4.0 相对本仓库仍有大量未移植内容：
 
@@ -167,7 +210,18 @@
 
 后续按功能域分批推进，先做 UI 与 CLI 主线，每批独立验证与提交。
 
-## 七、已知取舍
+## 九、已知取舍
 
-1. **云套餐分组未移植**：上游合并面板带 `providerMenu`（个人/团队套餐分组与账号切换），属排除范围。副作用是合并面板的模型列表为单层，没有供应商二级导航。
+1. **云套餐分组未移植**：上游合并面板带 `providerMenu`（个人/团队套餐分组与账号切换），属排除范围。供应商两级导航已按通用 `ModelSelectGroup` 实现（第 2 批），因此模型列表可跨供应商浏览；缺的只是套餐身份分组与账号切换。
 2. **单文件审阅跳转未打通**：本地 `onOpenGitReview` 只接受 `sourceId`，不支持指定单个文件。胶囊列出文件路径，点击等同「查看全部变更」，未伪造只接受 sourceId 的接口签名。
+3. **停止单个子代理未接入**：上游 v4 在 `runningSubagentSummarySchema` 新增 `stopControl`（`taskId` + `executionId`），CLI 侧由 `onSubagentSpawned` 建表并随 `SubagentStopped` 清理。本地协议缺该字段，且 `executionId` 在本地事件契约里没有对应来源。胶囊因此只提供「打开子代理会话」，不提供停止按钮——只用 `childSessionId` 猜测停止目标有停错任务的风险。
+
+### 待办（停止子代理的完整链路）
+
+移植 `stopControl` 需要同时改三处，属独立说明：
+
+1. `packages/shared/src/zcode-protocol-v4/snapshot.ts`：`runningSubagentSummarySchema` 增加可选 `stopControl` 对象（`strict`）。
+2. `apps/zcode-cli/packages/contracts/src/events/session.events.ts`：为子代理启动事件补 `executionId`（上游在事件契约里有该字段，本地没有）。
+3. `apps/zcode-cli/.../product-projection.ts`：按 `childSessionId` 维护 `taskId`/`executionId` 映射，Spawned 时写入、Stopped 时清理，投影到 `snapshot.subagents.running`。
+
+完成后 `ComposerStatusBar` 加回 `onStopSubagent`，并在 `SessionPane` 接线。
