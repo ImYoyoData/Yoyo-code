@@ -34,6 +34,7 @@ import {
   isSaveWorkflowToolCall,
 } from "@/lib/workflowToolNames.js";
 import { CuaToolCallBlock, isCuaToolCall } from "@/ToolCallBlocks/renderers/cua.js";
+import { SessionToolCallBlock, isSessionToolName } from "@/ToolCallBlocks/session/contract.js";
 import { CuaGroupToolCallBlock } from "@/ToolCallBlocks/renderers/cua-group.js";
 import { GoalToolCallBlock } from "@/ToolCallBlocks/renderers/goal.js";
 import { NodeReplToolCallBlock } from "@/ToolCallBlocks/renderers/node-repl.js";
@@ -70,6 +71,12 @@ export function resolveToolCallRenderer(context: ToolCallBlockRenderContext) {
   }
 
   const identity = resolveToolCallIdentity(context.toolCallNode.toolCall);
+
+  // 会话四工具（ListSessions/ReadSession/SendToSession/WaitSessions）按名统一认领：
+  // 它们的摘要与详情由同一个只读展示模块承担，字段缺失时只展示已知信息，不输出整包 JSON。
+  if (isSessionToolName(context.toolCallNode.toolCall.toolName ?? context.toolCallNode.toolCall.kind)) {
+    return SessionToolCallBlock;
+  }
 
   // 可复用工作流的两个工具按**工具名**先分流，刻意排在 family 之前。两个理由：
   // 它们今天不在 shared 的已知工具表里（identity 回 unknown，会掉进 raw JSON 兜底卡）；
