@@ -50,6 +50,9 @@
 | 第 12 批 | `f09d1378` | fix：识别 Claude 风格 AskUserQuestion 结果   |
 | 第 13 批 | `d11d6915` | 新增 `session-control` 契约包（103 项测试）  |
 | 第 14 批 | `7cfe367c` | 新增 `sqlite-migrations` 迁移基础设施        |
+| 第 15 批 | `33b689ce` | assistant 内容块顺序（blockIndex）规则       |
+| 第 16 批 | `37b691d7` | 图片预览编辑器 + 文件应用菜单模块            |
+| 第 17 批 | `da3726a7` | 图片预览接入编辑器                           |
 
 另有若干同批完成的基础设施改动（Git 数据 context、i18n 词条、`ModelSelectGroup.logo`）。
 
