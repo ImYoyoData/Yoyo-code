@@ -40,6 +40,7 @@
 | 第 2 批 | `cf51d252` | 合并面板补齐供应商两级导航、触发器展开过渡   |
 | 第 3 批 | `9aa41b72` | 活跃胶囊纳入子代理运行项                     |
 | 第 4 批 | `a03c3b02` | 子代理停止（复用 cancelBackgroundWork）      |
+| 第 5 批 | `e29e894b` | 工具卡进度条与展示能力装配                   |
 
 另有若干同批完成的基础设施改动（Git 数据 context、i18n 词条、`ModelSelectGroup.logo`）。
 
@@ -232,3 +233,14 @@
 - 新增 `packages/ui/src/v4/stoppableWork.ts`：`canShowStopControl` 纯函数，作为停止入口的安全边界
 - 新增 `packages/ui/test/stoppableWork.test.ts`：4 项单测覆盖四种显示条件
 - `ComposerStatusBar` 的 bash / workflow / subagent 三类停止按钮统一走该判定
+
+### 第 5 批：工具卡进度条与展示能力装配
+
+- **协议**：`toolProgressSchema` 的 `bytes` 改为可选，新增 `fraction` / `total` / `message`。该 schema 长在 liveness 关键信封里，字段必填会让整帧被拒，因此全部可选、纯增量。
+- 新增 `ToolCallProgressIndicator`：摘要行细进度条，有 `fraction` 走确定进度、缺席走不确定扫光
+- 新增 `presentationCapabilities`：宿主能力 context（媒体预览、应用图标、子代理配色、供应商名等），缺省为空对象
+- 新增 `useToolPresentationHostCapabilities`：装配层把 services/platform/子代理模型名收敛成能力对象
+- 新增 `ToolPresentation`：不依赖宿主的工具卡装配，供公开/只读页面复用
+- `fileSummaryTypes` 增加 `nestedToolRenderer`：宿主传自己，共享页传 `ToolPresentation`
+- `mcp` 渲染器在 `in_progress` 时展示进度条
+- 新增 5 项单测：进度读取的新/旧口径、缺字段、非法形状降级为 `null`
