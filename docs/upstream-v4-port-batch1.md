@@ -32,13 +32,14 @@
 
 ## 二、功能总览
 
-已完成三批：
+已完成四批：
 
 | 批次    | commit     | 内容                                         |
 | ------- | ---------- | -------------------------------------------- |
 | 第 1 批 | `67cefce1` | 思考档位滑块、状态胶囊（目标/计划/Git/活跃） |
 | 第 2 批 | `cf51d252` | 合并面板补齐供应商两级导航、触发器展开过渡   |
 | 第 3 批 | `9aa41b72` | 活跃胶囊纳入子代理运行项                     |
+| 第 4 批 | `a03c3b02` | 子代理停止（复用 cancelBackgroundWork）      |
 
 另有若干同批完成的基础设施改动（Git 数据 context、i18n 词条、`ModelSelectGroup.logo`）。
 
@@ -214,14 +215,20 @@
 
 1. **云套餐分组未移植**：上游合并面板带 `providerMenu`（个人/团队套餐分组与账号切换），属排除范围。供应商两级导航已按通用 `ModelSelectGroup` 实现（第 2 批），因此模型列表可跨供应商浏览；缺的只是套餐身份分组与账号切换。
 2. **单文件审阅跳转未打通**：本地 `onOpenGitReview` 只接受 `sourceId`，不支持指定单个文件。胶囊列出文件路径，点击等同「查看全部变更」，未伪造只接受 sourceId 的接口签名。
-3. **停止单个子代理未接入**：上游 v4 在 `runningSubagentSummarySchema` 新增 `stopControl`（`taskId` + `executionId`），CLI 侧由 `onSubagentSpawned` 建表并随 `SubagentStopped` 清理。本地协议缺该字段，且 `executionId` 在本地事件契约里没有对应来源。胶囊因此只提供「打开子代理会话」，不提供停止按钮——只用 `childSessionId` 猜测停止目标有停错任务的风险。
+3. **停止子代理改用现有命令实现**：上游 v4 在 `runningSubagentSummarySchema` 新增 `stopControl`（`taskId` + `executionId`），依赖一套新的「执行身份」体系。本仓库没有 `executionId`（事件契约与 core 都没有该字段），但核查代码后确认**不需要它**：
+   - 子代理在 core 以 `taskKind: "subagent"` 注册进 `runtimeTaskRegistry`，映射为 `local_agent`
+   - `stopBackgroundTask` 有专门的 `local_agent` 分支，调用 `subagentPort.stopTask(taskId)`
+   - v4 的 `cancelBackgroundWork` 语义本就是 `workId ≡ taskId`
+   - 模型层已给出 `controlWorkId`（= workId）与 `cancellable`
 
-### 待办（停止子代理的完整链路）
+   因此直接用 `cancelBackgroundWork(workId)` 停止子代理，判定收敛到 `canShowStopControl`：必须有唯一控制身份、宿主有回调、`cancellable` 未显式为 `false`。不需要新协议、不新增命令，也不会因身份不唯一而停错任务。
 
-移植 `stopControl` 需要同时改三处，属独立说明：
+### 与上游的差异（有意为之）
 
-1. `packages/shared/src/zcode-protocol-v4/snapshot.ts`：`runningSubagentSummarySchema` 增加可选 `stopControl` 对象（`strict`）。
-2. `apps/zcode-cli/packages/contracts/src/events/session.events.ts`：为子代理启动事件补 `executionId`（上游在事件契约里有该字段，本地没有）。
-3. `apps/zcode-cli/.../product-projection.ts`：按 `childSessionId` 维护 `taskId`/`executionId` 映射，Spawned 时写入、Stopped 时清理，投影到 `snapshot.subagents.running`。
+上游用 `stopControl.executionId` 区分「同一 agentId 被 SendMessage 恢复成新执行」后的旧执行。本仓库当前没有执行身份维度，停止判定只基于 `workId` 的唯一性。若将来引入多次恢复执行的场景，需要补 `executionId` 以区分新旧执行。
 
-完成后 `ComposerStatusBar` 加回 `onStopSubagent`，并在 `SessionPane` 接线。
+### 第 4 批：子代理停止
+
+- 新增 `packages/ui/src/v4/stoppableWork.ts`：`canShowStopControl` 纯函数，作为停止入口的安全边界
+- 新增 `packages/ui/test/stoppableWork.test.ts`：4 项单测覆盖四种显示条件
+- `ComposerStatusBar` 的 bash / workflow / subagent 三类停止按钮统一走该判定
