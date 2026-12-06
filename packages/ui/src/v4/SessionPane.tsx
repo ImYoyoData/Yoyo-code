@@ -4434,6 +4434,7 @@ export function SessionPane({
             goal={selectionSideChat ? null : (snapshot?.goal ?? null)}
             plan={snapshot?.plan ?? null}
             backgroundWorks={snapshot?.backgroundWorks ?? []}
+            runningSubagents={subagents.running}
             workflowRuns={snapshot?.workflowRuns?.runs ?? []}
             timersPaused={!snapshot}
             onRefreshGit={onRefreshGit}
@@ -4475,6 +4476,17 @@ export function SessionPane({
                       parentSessionId: sessionId,
                     });
                   }
+                : undefined
+            }
+            onOpenSubagentSession={
+              onOpenSubagentSession && sessionId
+                ? (agent) =>
+                    handleOpenSubagentSession({
+                      childSessionId: agent.childSessionId,
+                      subagentType: agent.subagentType,
+                      title: agent.title,
+                      parentSessionId: sessionId,
+                    })
                 : undefined
             }
           />

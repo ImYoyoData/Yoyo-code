@@ -13,6 +13,7 @@ import {
 } from "react";
 import {
   ArrowRightIcon,
+  BotIcon,
   CheckCircle2Icon,
   CircleStopIcon,
   FileDiffIcon,
@@ -28,6 +29,7 @@ import type {
   BackgroundWorkSummary,
   GoalState,
   PlanState,
+  RunningSubagentSummary,
   WorkflowRunState,
 } from "@zcode/shared/zcode-protocol-v4";
 import { cn } from "@/components/lib/utils.js";
@@ -43,6 +45,7 @@ import { GitStatusRepositoryContext } from "@/hooks/useGitRepository.js";
 import {
   buildConversationStatusPanelModel,
   type ConversationStatusPanelModel,
+  type ConversationStatusPanelRunningSubagent,
   type ConversationStatusPanelWorkflowRun,
 } from "@/v4/conversationStatusPanelModel.js";
 
@@ -281,6 +284,7 @@ export interface ComposerStatusBarProps {
   goal?: GoalState | null;
   plan?: PlanState | null;
   backgroundWorks?: readonly BackgroundWorkSummary[];
+  runningSubagents?: readonly RunningSubagentSummary[];
   workflowRuns?: readonly WorkflowRunState[];
   /** runtime 不在线时计时停在断开前。 */
   timersPaused?: boolean;
@@ -291,6 +295,8 @@ export interface ComposerStatusBarProps {
   onOpenBackgroundBash?: (work: BackgroundWorkSummary) => void;
   onCancelBackgroundWork?: (workId: string) => void;
   onOpenWorkflowRun?: (run: ConversationStatusPanelWorkflowRun) => void;
+  /** 打开子代理会话（右侧子标签）；缺省时不渲染入口。 */
+  onOpenSubagentSession?: (agent: ConversationStatusPanelRunningSubagent) => void;
 }
 
 const EMPTY_BACKGROUND_WORKS: readonly BackgroundWorkSummary[] = [];
@@ -313,6 +319,7 @@ function ComposerStatusBarImpl({
   goal,
   plan,
   backgroundWorks = EMPTY_BACKGROUND_WORKS,
+  runningSubagents,
   workflowRuns,
   timersPaused,
   onRefreshGit,
@@ -322,6 +329,7 @@ function ComposerStatusBarImpl({
   onOpenBackgroundBash,
   onCancelBackgroundWork,
   onOpenWorkflowRun,
+  onOpenSubagentSession,
 }: ComposerStatusBarProps) {
   const { intl } = useZCodeIntl();
   const capsuleContext = useContext(StatusCapsuleContext);
@@ -348,14 +356,16 @@ function ComposerStatusBarImpl({
         workspacePath,
         plan,
         backgroundWorks,
+        runningSubagents,
         workflowRuns,
       }),
-    [backgroundWorks, gitDirtyFileCount, gitSummary, gitWorktreeChangeSummary, goal, plan, workspacePath, workflowRuns],
+    [backgroundWorks, gitDirtyFileCount, gitSummary, gitWorktreeChangeSummary, goal, plan, runningSubagents, workspacePath, workflowRuns],
   );
 
   const runningBash = model.runningBashWorks;
   const runningRuns = model.runningWorkflowRuns;
-  const activityCount = runningBash.length + runningRuns.length;
+  const runningAgents = model.runningSubagentWorks;
+  const activityCount = runningBash.length + runningRuns.length + runningAgents.length;
   const now = useNowTicker(!timersPaused && activityCount > 0);
 
   const canGit = Boolean(
@@ -491,6 +501,38 @@ function ComposerStatusBarImpl({
                 </div>
               );
             })}
+            {runningAgents.map((agent) => (
+              <div
+                key={agent.childSessionId}
+                className="flex items-center gap-2 rounded-lg p-2 text-ui-base"
+              >
+                <BotIcon className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate" title={agent.title}>
+                  {agent.title}
+                </span>
+                {agent.status === "blocked" ? (
+                  <span className="shrink-0 text-ui-sm text-warning">
+                    {intl.formatMessage({ id: "chat.statusPanel.agents" })}
+                  </span>
+                ) : null}
+                {agent.startedAt ? (
+                  <span className="shrink-0 text-ui-sm text-foreground-subtle tabular-nums">
+                    {formatBackgroundTaskElapsedLabel(now - agent.startedAt, intl.formatMessage)}
+                  </span>
+                ) : null}
+                {onOpenSubagentSession ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="size-7 shrink-0 p-0"
+                    aria-label={agent.title}
+                    onClick={closeOnNavigate(() => onOpenSubagentSession(agent))}
+                  >
+                    <ArrowRightIcon className="size-3.5" />
+                  </Button>
+                ) : null}
+              </div>
+            ))}
           </ScrollFadeViewport>
         </StatusCapsule>
       ) : null}
