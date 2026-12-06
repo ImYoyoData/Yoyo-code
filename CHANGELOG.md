@@ -3,6 +3,86 @@
 本文件由 `scripts/release/prepare-release.mjs` 自动维护：每次发布在标题下方插入一条双语条目。
 This file is maintained by the release workflow; each release prepends a bilingual entry.
 
+## v3.23.0 — 2026-12-06
+
+## 中文
+
+版本 **v3.23.0**（2026-12-06）
+
+### 新功能
+
+- 移植上游 4.0 的 SQLite 迁移基础设施
+- 移植上游 4.0 的会话控制契约包
+- 补上游原版快捷键键帽，替换临时 Kbd 替代
+- 新增会话工具的只读展示模块
+- 工具卡补 web-fetch 渲染器与命令展开入口
+- 工具卡移植上游 4.0 的进度条与展示能力装配
+- 子代理支持停止，复用现有 cancelBackgroundWork
+- 活跃胶囊纳入子代理运行项
+- 合并面板补齐供应商两级导航与触发器过渡
+- 移植上游 4.0 的思考档位滑块与发送后状态胶囊
+
+### 问题修复
+
+- 识别 Claude 风格 `"问题"="答案"` 的 AskUserQuestion 结果
+- display 装饰载荷解析失败不再拖垮整帧
+- OpenAI 加密推理的跨模型剔除与拒绝修复
+- 签名修复后不再每轮重发被判失效的 reasoning
+
+### 文档
+
+- 补齐第 9-14 批（三条真实修复 + session-control + sqlite-migrations）
+- 补充第 6-8 批，并列出整块未移植功能与真实未修 bug
+- 记录第 5 批（工具卡进度条与展示能力装配）
+- 记录第 4 批（子代理停止）并说明与上游 executionId 方案的差异
+- 补充第 2、3 批（供应商导航、子代理活跃项）与 stopControl 待办
+- 记录上游 4.0 第一批移植（来源、功能、文件、进度与取舍）
+
+
+## English
+
+Release **v3.23.0** (2026-12-06)
+
+### Features
+
+- 移植上游 4.0 的 SQLite 迁移基础设施
+- 移植上游 4.0 的会话控制契约包
+- 补上游原版快捷键键帽，替换临时 Kbd 替代
+- 新增会话工具的只读展示模块
+- 工具卡补 web-fetch 渲染器与命令展开入口
+- 工具卡移植上游 4.0 的进度条与展示能力装配
+- 子代理支持停止，复用现有 cancelBackgroundWork
+- 活跃胶囊纳入子代理运行项
+- 合并面板补齐供应商两级导航与触发器过渡
+- 移植上游 4.0 的思考档位滑块与发送后状态胶囊
+
+### Fixes
+
+- 识别 Claude 风格 `"问题"="答案"` 的 AskUserQuestion 结果
+- display 装饰载荷解析失败不再拖垮整帧
+- OpenAI 加密推理的跨模型剔除与拒绝修复
+- 签名修复后不再每轮重发被判失效的 reasoning
+
+### Documentation
+
+- 补齐第 9-14 批（三条真实修复 + session-control + sqlite-migrations）
+- 补充第 6-8 批，并列出整块未移植功能与真实未修 bug
+- 记录第 5 批（工具卡进度条与展示能力装配）
+- 记录第 4 批（子代理停止）并说明与上游 executionId 方案的差异
+- 补充第 2、3 批（供应商导航、子代理活跃项）与 stopControl 待办
+- 记录上游 4.0 第一批移植（来源、功能、文件、进度与取舍）
+
+
+---
+
+20 条提交只写了单一语言，因此只显示原文。在提交信息正文里加 `EN:` / `ZH:` 行即可同时生成两种语言。
+
+20 commit(s) were single-language and are shown as-written. Add `EN:` / `ZH:` lines to the commit body to render both languages.
+
+---
+
+提交对照 / Full diff: https://github.com/ImYoyoData/Yoyo-code/compare/v3.22.2...v3.23.0
+
 ## v3.22.2 — 2026-12-02
 
 ## 中文
