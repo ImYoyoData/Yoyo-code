@@ -216,6 +216,38 @@ export interface ApplicationIconInfo {
   iconDataUrl: string;
 }
 
+/** 系统为当前文件类型注册的应用；id 只由宿主解析，不能当命令执行。 */
+export interface FileApplicationInfo {
+  id: string;
+  name: string;
+  iconDataUrl?: string;
+  isDefault: boolean;
+}
+
+/** 询问「用什么应用打开」的目标：Web/远端/目录不提供本机应用。 */
+export interface FileApplicationTarget {
+  path: string;
+  pathKind: "file" | "directory";
+  workspaceIdentity?: string;
+  remoteTarget?: OpenInEditorRemoteTarget;
+}
+
+/** 把工作流产物某一版字节写成宿主本机副本的请求（只在路径为空时写）。 */
+export interface MaterializeWorkflowArtifactFileRequest {
+  runId: string;
+  artifactId: string;
+  /** 这份字节属于哪一版；副本按版本分目录，一版一份。 */
+  version: number;
+  /** 期望文件名（含扩展名，扩展名决定系统用哪个 App 打开）；宿主会再清洗一次。 */
+  fileName: string;
+  bytes: Uint8Array;
+}
+
+export interface MaterializeWorkflowArtifactFileResult {
+  /** 副本在宿主本机上的绝对路径。 */
+  localPath: string;
+}
+
 export type ApplicationIconLocator =
   | { kind: "darwin-bundle-id"; value: string }
   | { kind: "windows-executable-path"; value: string }
@@ -650,6 +682,31 @@ export interface IPlatformService {
 
   /** 使用系统默认应用打开本地文件；普通 Web 平台返回 unsupported。 */
   openExternalFile?(path: string): Promise<{ success: boolean; error?: string }>;
+
+  /**
+   * 是否具备「用本机 App 打开本地文件」的能力。
+   *
+   * 手机远控与普通 Web 端没有本机文件系统，缺席时相关入口整体不渲染，
+   * 而不是渲染后点不动。
+   */
+  canOpenLocalFiles?: boolean;
+
+  /** 本机文件的系统关联应用；Web/远端/目录不提供本机应用，返回空列表。 */
+  getFileApplications?(target: FileApplicationTarget): Promise<FileApplicationInfo[]>;
+
+  /** 用指定应用打开本机文件；应用 id 只由宿主解析。 */
+  openFileWithApplication?(
+    applicationId: string,
+    target: FileApplicationTarget,
+  ): Promise<{ success: boolean; error?: string }>;
+
+  /**
+   * 把工作流产物某一版的字节写成宿主本机上的一份副本（只在路径为空时写），返回路径。
+   * 只有 Desktop 实现：缺少本机文件系统时缺席，UI 据此不显示该入口。
+   */
+  materializeWorkflowArtifactFile?(
+    payload: MaterializeWorkflowArtifactFileRequest,
+  ): Promise<MaterializeWorkflowArtifactFileResult>;
 
   /** 打开 ZCode Computer Use 的完整权限引导。Desktop only。 */
   openCuaPermissionOnboarding?(

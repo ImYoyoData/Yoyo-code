@@ -32,6 +32,19 @@ function isWindowsLike(): boolean {
   return /windows/i.test(navigator.userAgent);
 }
 
+/** 系统文件管理器的编辑器 id（与 openInEditor 的 finder/explorer 一致）；其他平台无该系统入口。 */
+export function getSystemFileLocatorEditorId(): "finder" | "explorer" | null {
+  if (isMacLike()) {
+    return "finder";
+  }
+
+  if (isWindowsLike()) {
+    return "explorer";
+  }
+
+  return null;
+}
+
 export function getFileManagerLabel(intl: { formatMessage: (desc: { id: string }) => string }) {
   if (isMacLike()) {
     return intl.formatMessage({ id: "appHeader.openInFinder" });
