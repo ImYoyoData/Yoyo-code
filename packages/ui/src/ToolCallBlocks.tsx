@@ -1,6 +1,8 @@
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { TID_CHAT_TOOL_CALL_BLOCK, testId } from "@zcode/shared";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
+import { useToolPresentationHostCapabilities } from "@/hooks/useToolPresentationHostCapabilities.js";
+import { ToolPresentationCapabilitiesProvider } from "@/ToolCallBlocks/presentationCapabilities.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { mapToolStatus } from "@/lib/mapToolStatus.js";
 import { buildToolDisplayModel } from "@/lib/toolDisplay.js";
@@ -153,6 +155,8 @@ function ToolCallBlockComponent({
 }) {
   const { toolCall, childToolCalls } = toolCallNode;
   const { intl } = useZCodeIntl();
+  // 宿主能力只在装配层取一次：共享 renderer 不直接读用户配置或平台服务。
+  const presentationCapabilities = useToolPresentationHostCapabilities(workspacePath);
   const isOfficeMode = useIsOfficeMode();
   const toolEntranceAnimationKey = `${streamingEntranceKeyPrefix}:${toolCall.toolId}`;
   // tool 在流式对话中新出现时如果没有淡入，会和同一段文字的渐入节奏割裂。
@@ -288,6 +292,8 @@ function ToolCallBlockComponent({
   const renderContext: ToolCallBlockRenderContext = useMemo(
     () => ({
       isOfficeMode,
+      // 递归嵌套的子卡复用本组件，保持与顶层卡同一套交互与外观。
+      nestedToolRenderer: ToolCallBlock,
       toolCallNode,
       workspacePath,
       theme,
@@ -367,25 +373,29 @@ function ToolCallBlockComponent({
     return null;
   }
   return (
-    <div
-      className="w-full"
-      data-testid={testId(TID_CHAT_TOOL_CALL_BLOCK, toolCall.toolId)}
-      data-tool-call-id={toolCall.toolId}
-      data-tool-name={toolCall.toolName ?? toolCall.kind ?? ""}
-      data-status={toolCall.status}
-      data-zcode-tool-stream-animate={shouldPlayEntranceAnimation ? "true" : undefined}
-    >
-      {toolCall.kind === "cuaGroup" ? (
-        <CuaGroupToolCallBlock
-          {...renderContext}
-          events={cuaGroupEvents}
-          renderAssistantMessage={renderCuaAssistantMessage}
-          renderReasoning={renderCuaReasoning}
-        />
-      ) : (
-        <ToolCallRenderer {...renderContext} />
-      )}
-    </div>
+    // 宿主装配的展示能力（媒体预览、应用图标、子代理配色、供应商名）向下走 context。
+    // 只读共享页没有这些服务，ToolsPresentation 缺省时自动退化为纯文本。
+    <ToolPresentationCapabilitiesProvider value={presentationCapabilities}>
+      <div
+        className="w-full"
+        data-testid={testId(TID_CHAT_TOOL_CALL_BLOCK, toolCall.toolId)}
+        data-tool-call-id={toolCall.toolId}
+        data-tool-name={toolCall.toolName ?? toolCall.kind ?? ""}
+        data-status={toolCall.status}
+        data-zcode-tool-stream-animate={shouldPlayEntranceAnimation ? "true" : undefined}
+      >
+        {toolCall.kind === "cuaGroup" ? (
+          <CuaGroupToolCallBlock
+            {...renderContext}
+            events={cuaGroupEvents}
+            renderAssistantMessage={renderCuaAssistantMessage}
+            renderReasoning={renderCuaReasoning}
+          />
+        ) : (
+          <ToolCallRenderer {...renderContext} />
+        )}
+      </div>
+    </ToolPresentationCapabilitiesProvider>
   );
 }
 

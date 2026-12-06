@@ -164,8 +164,15 @@ export const toolOutputSchema = z.object({
 export type ToolOutput = z.infer<typeof toolOutputSchema>;
 
 export const toolProgressSchema = z.object({
-  bytes: z.number(),
+  // bytes/previewLine 是 bash 输出类任务的旧口径；fraction/total/message 是 4.0 新增的通用细进度。
+  // 全部可选：旧 CLI 只发 bytes，新 CLI 可只发 fraction，两侧都不会因缺字段让整帧失败。
+  bytes: z.number().optional(),
   previewLine: z.string().optional(),
+  /** 0..1 完成比例；在场时渲染确定进度条，缺席走不确定扫光。 */
+  fraction: z.number().min(0).max(1).optional(),
+  /** 总数（总文件数、总节点数等）；与 fraction 冗余时由生产侧保证一致。 */
+  total: z.number().optional(),
+  message: z.string().max(200).optional(),
   updatedAt: timestampSchema,
 });
 export type ToolProgress = z.infer<typeof toolProgressSchema>;
