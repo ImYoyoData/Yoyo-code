@@ -200,7 +200,8 @@ export const toolCallRowSchema = z.object({
   input: z.unknown().optional(),
   cuaApp: cuaAppIdentitySchema.optional(),
   output: toolOutputSchema.optional(),
-  display: toolCallDisplaySchema.optional(),
+  // 装饰载荷：解析不过退化为「无卡」，不让整帧失败（理由见 toolDisplay.ts 信封规则）。
+  display: toolCallDisplaySchema.optional().catch(undefined),
   // status=error 时必带。
   error: z.object({ code: z.string(), message: z.string() }).optional(),
   // 仅 replayable 档运行中出现，终态清除。

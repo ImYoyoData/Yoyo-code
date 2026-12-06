@@ -69,6 +69,7 @@ import { Button } from "@/components/ui/button.js";
 import { ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable.js";
 import { toast } from "@/components/ui/toast.js";
 import { getGitDirtyFileCount } from "@/git-branch-switcher/display.js";
+import { GitStatusRepositoryContext } from "@/hooks/useGitRepository.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { getPathLeaf, toFileUrl } from "@/lib/path.js";
@@ -738,6 +739,12 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
     // 这里按 path 去重后再统计，避免入口里“未提交更改文件数”被重复计算。
     return getGitDirtyFileCount(gitState.datasets);
   }, [gitState.datasets.staged, gitState.datasets.unstaged]);
+  // 状态胶囊的 Git 明细直接复用这份状态；workspacePath 用于判定是否同一仓库，
+  // 避免 worktree 切换后读到上一个仓库的改动列表。
+  const gitStatusRepositoryValue = useMemo(
+    () => ({ workspacePath: workspaceAbsPath, state: gitState }),
+    [gitState, workspaceAbsPath],
+  );
   const workspaceRemoteTarget = useMemo(
     () =>
       workspaceTabs.find(
@@ -1834,7 +1841,11 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
                                   永远停在 draft。v4 语义下 sessionId ≡ taskId，meta 只服务 Header 显示。
                                   桌面主区升级为分屏宿主（Layout/Focus 两层）；primary pane
                                   绑定语义与 testid 契约（paneId=workspace-main）不变。 */}
-                            <V4WorkspaceChatArea
+                            {/* 状态胶囊读取同一份仓库数据，不另起 Git reader。 */}
+                            <GitStatusRepositoryContext.Provider
+                              value={gitStatusRepositoryValue}
+                            >
+                              <V4WorkspaceChatArea
                               readOnly={Boolean(workspaceReadOnlyReason)}
                               foregroundEnabled={isWorkspaceVisible}
                               workspacePath={workspaceAbsPath}
@@ -1891,6 +1902,7 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
                               searchResultHighlightRequest={activeSearchResultHighlightRequest}
                               onSearchResultHighlightDone={onSearchResultHighlightDone}
                             />
+                            </GitStatusRepositoryContext.Provider>
                           </ScopedErrorBoundary>
                         </main>
                       )}

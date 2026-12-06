@@ -416,6 +416,14 @@ export interface ModelInputMessage {
   isError?: boolean;
   providerId?: ModelProviderId;
   modelId?: ModelId;
+  /**
+   * 这条 assistant 由一次签名修复后成功的请求产出：它之前的已签名 reasoning 已被服务端判为
+   * 失效，之后的请求投影一律不再发送。
+   *
+   * 不加这个标记时，被拒的签名块下个请求又会发出去、又被拒，于是每一轮都先付一次 400 加
+   * 一次零延迟重试；而块放回后，它缺席期间生成的 thinking 也会失效。
+   */
+  signedReasoningReset?: boolean;
 }
 
 export function modelMessageContentToText(content: ModelMessageContent): string {
@@ -717,6 +725,8 @@ export interface ModelTextResult {
   toolResults?: ModelToolResult[];
   sources?: ModelSource[];
   providerMetadata?: Record<string, unknown>;
+  /** 本次结果来自签名修复后的重试：调用方要在产出的 assistant 上记 signedReasoningReset。 */
+  signedReasoningReset?: boolean;
 }
 
 export type ModelStreamEvent =
@@ -809,6 +819,8 @@ export type ModelStreamEvent =
       finishReason: string;
       providerMetadata?: Record<string, unknown>;
       usage: ModelUsage;
+      /** 同 ModelTextResult.signedReasoningReset：本次结果来自签名修复后的重试。 */
+      signedReasoningReset?: boolean;
     }
   | {
       type: "error";

@@ -130,6 +130,7 @@ import { ConversationQuotaBanner } from "@/v4/ConversationQuotaBanner.js";
 import { PendingCommandRecoveryBanner } from "@/v4/PendingCommandRecoveryBanner.js";
 import { WorkspaceHookPendingBanner } from "@/v4/WorkspaceHookPendingBanner.js";
 import { ConversationStatusPanel } from "@/v4/ConversationStatusPanel.js";
+import { ComposerStatusBar, ComposerStatusRow } from "@/v4/ComposerStatusBar.js";
 import { SessionSubscriptionErrorPanel } from "@/v4/SessionSubscriptionErrorPanel.js";
 import { ConversationTimeline } from "@/v4/ConversationTimeline.js";
 import { ConversationShareImportNotice } from "@/v4/ConversationShareImportNotice.js";
@@ -4417,8 +4418,82 @@ export function SessionPane({
   // subagent 右侧 child tab 是观察视图；复用普通 SessionPane 时
   // 若仍创建 composer，会让用户误以为可以直接向 child session 继续输入。
   const composerNode = readOnly ? null : (
-    <ConversationComposer
-      key="conversation-composer"
+    <>
+      {/* 状态胶囊行贴在输入框上方：发送后展示活跃分支、改动文件与正在执行的条目。 */}
+      {!isDraft ? (
+        <ComposerStatusRow key={`status-row:${sessionId ?? workspacePath}`}>
+          <ComposerStatusBar
+            workspacePath={workspacePath}
+            gitCwd={workspacePath}
+            workspaceIdentity={workspaceIdentity}
+            gitSummary={gitSummary}
+            gitDirtyFileCount={gitDirtyFileCount}
+            gitWorktreeReviewSourceId={gitWorktreeReviewSourceId}
+            gitWorktreeChangeSummary={gitWorktreeChangeSummary}
+            activeTaskChangeSummary={activeTaskChangeSummary}
+            goal={selectionSideChat ? null : (snapshot?.goal ?? null)}
+            plan={snapshot?.plan ?? null}
+            backgroundWorks={snapshot?.backgroundWorks ?? []}
+            runningSubagents={subagents.running}
+            workflowRuns={snapshot?.workflowRuns?.runs ?? []}
+            timersPaused={!snapshot}
+            onRefreshGit={onRefreshGit}
+            onOpenGitReview={onOpenGitReview}
+            onPauseGoal={
+              !readOnly && !selectionSideChat && snapshot?.availability.pauseGoal.allowed
+                ? handlePauseGoal
+                : undefined
+            }
+            onResumeGoal={
+              !readOnly && !selectionSideChat && snapshot?.availability.resumeGoal.allowed
+                ? handleResumeGoal
+                : undefined
+            }
+            onOpenBackgroundBash={
+              onOpenBackgroundBash && sessionId
+                ? (work) =>
+                    onOpenBackgroundBash({
+                      workspacePath,
+                      workspaceIdentity: workspaceIdentity ?? undefined,
+                      remoteSessionId: remoteSessionId ?? undefined,
+                      rootSessionId: rootSessionId ?? sessionId,
+                      sessionId,
+                      workId: work.workId,
+                      title: work.title,
+                    })
+                : undefined
+            }
+            onCancelBackgroundWork={snapshot ? handleCancelBackgroundWork : undefined}
+            onOpenWorkflowRun={
+              onOpenWorkflowRun && sessionId
+                ? (run) => {
+                    // 只有带 toolCallId 的 run 才有详情页可开；与面板行同一判定。
+                    if (!run.toolCallId) return;
+                    handleOpenWorkflowRun({
+                      runId: run.runId,
+                      toolCallId: run.toolCallId,
+                      workflowName: run.title,
+                      parentSessionId: sessionId,
+                    });
+                  }
+                : undefined
+            }
+            onOpenSubagentSession={
+              onOpenSubagentSession && sessionId
+                ? (agent) =>
+                    handleOpenSubagentSession({
+                      childSessionId: agent.childSessionId,
+                      subagentType: agent.subagentType,
+                      title: agent.title,
+                      parentSessionId: sessionId,
+                    })
+                : undefined
+            }
+          />
+        </ComposerStatusRow>
+      ) : null}
+      <ConversationComposer
+        key="conversation-composer"
       // Snapshot 仍服务用量、路由与运行态；工具栏的 mode/model 只读下方 Composer Draft。
       snapshot={snapshot}
       sessionId={sessionId}
@@ -4486,6 +4561,7 @@ export function SessionPane({
       appSlashCommands={appSlashCommands}
       onDropTargetControllerChange={handleDropTargetControllerChange}
     />
+    </>
   );
   const pendingGuideProjection = snapshot ? projectPendingGuideQueue(snapshot.queue) : null;
   const conversationBottomDockContent = readOnly ? null : shareActive && sessionId ? (

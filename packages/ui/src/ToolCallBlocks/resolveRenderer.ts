@@ -34,6 +34,7 @@ import {
   isSaveWorkflowToolCall,
 } from "@/lib/workflowToolNames.js";
 import { CuaToolCallBlock, isCuaToolCall } from "@/ToolCallBlocks/renderers/cua.js";
+import { SessionToolCallBlock, isSessionToolName } from "@/ToolCallBlocks/session/contract.js";
 import { CuaGroupToolCallBlock } from "@/ToolCallBlocks/renderers/cua-group.js";
 import { GoalToolCallBlock } from "@/ToolCallBlocks/renderers/goal.js";
 import { NodeReplToolCallBlock } from "@/ToolCallBlocks/renderers/node-repl.js";
@@ -47,6 +48,7 @@ import { SendMessageToolCallBlock } from "@/ToolCallBlocks/renderers/send-messag
 import { SkillToolCallBlock } from "@/ToolCallBlocks/renderers/skill.js";
 import { SubmitResultToolCallBlock } from "@/ToolCallBlocks/renderers/submit-result.js";
 import { SwitchModeToolCallBlock } from "@/ToolCallBlocks/renderers/switch-mode.js";
+import { WebFetchToolCallBlock } from "@/ToolCallBlocks/renderers/web-fetch.js";
 import { TaskOutputToolCallBlock } from "@/ToolCallBlocks/renderers/task-output.js";
 import { TaskStopToolCallBlock } from "@/ToolCallBlocks/renderers/task-stop.js";
 import { TodoToolCallBlock } from "@/ToolCallBlocks/renderers/todo.js";
@@ -69,6 +71,12 @@ export function resolveToolCallRenderer(context: ToolCallBlockRenderContext) {
   }
 
   const identity = resolveToolCallIdentity(context.toolCallNode.toolCall);
+
+  // 会话四工具（ListSessions/ReadSession/SendToSession/WaitSessions）按名统一认领：
+  // 它们的摘要与详情由同一个只读展示模块承担，字段缺失时只展示已知信息，不输出整包 JSON。
+  if (isSessionToolName(context.toolCallNode.toolCall.toolName ?? context.toolCallNode.toolCall.kind)) {
+    return SessionToolCallBlock;
+  }
 
   // 可复用工作流的两个工具按**工具名**先分流，刻意排在 family 之前。两个理由：
   // 它们今天不在 shared 的已知工具表里（identity 回 unknown，会掉进 raw JSON 兜底卡）；
@@ -161,6 +169,8 @@ export function resolveToolCallRenderer(context: ToolCallBlockRenderContext) {
       return ExploreToolCallBlock;
     case "switch-mode":
       return SwitchModeToolCallBlock;
+    case "web-fetch":
+      return WebFetchToolCallBlock;
     case "search":
       return SearchToolCallBlock;
     case "shell":

@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { WorkflowRunState } from "@zcode/shared/zcode-protocol-v4";
+import type { ToolCallBlock } from "@/ToolCallBlocks.js";
 import type { MessageFileLinkTarget } from "@/components/ai-elements/message.js";
 import type { CodePreviewSettings } from "@/lib/codePreviewSettings.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
@@ -217,6 +218,13 @@ export interface ToolCallBlockRenderContext {
   sourceLabel?: string;
   errorText?: string;
   childToolList: ReactNode;
+  /**
+   * 嵌套工具卡的渲染器。
+   *
+   * 宿主（ToolCallBlock / PermissionDialog）传自己，只读共享页传 `ToolPresentation`：
+   * 同一套 renderer 既能渲染带完整宿主状态的卡，也能渲染不依赖服务/工作区的卡。
+   */
+  nestedToolRenderer: ComponentType<Parameters<typeof ToolCallBlock>[0]>;
   showIcon?: boolean;
   /** CUA Group 子项显式放大 App Icon；独立 CUA 保持默认尺寸。 */
   cuaAppIconClassName?: "size-4" | "size-5";

@@ -96,6 +96,7 @@ export interface MessageHistory {
     reasoning?: ReasoningContentInput[],
     model?: Pick<Model, "providerId" | "modelId">,
     tokens?: TokenUsageInfo,
+    options?: { signedReasoningReset?: boolean },
   ): void;
 
   // Add tool result
@@ -182,6 +183,11 @@ export class MessageHistoryImpl implements MessageHistory {
     reasoning?: ReasoningContentInput[],
     model?: Pick<Model, "providerId" | "modelId">,
     tokens?: TokenUsageInfo,
+    /**
+     * 本次结果来自签名修复后的重试：服务端已判这条消息之前的已签名 reasoning 失效。
+     * 落到 message 上后，后续请求投影只清理标记之前的块，不再每轮重新发一遍被拒的签名。
+     */
+    options?: { signedReasoningReset?: boolean },
   ): void {
     const reasoningBlocks = reasoning?.map((block) => cloneReasoningBlock(block)) ?? [];
     this.entries.push({
@@ -200,6 +206,7 @@ export class MessageHistoryImpl implements MessageHistory {
           input: tc.input,
         })),
         ...(model ? { providerId: model.providerId, modelId: model.modelId } : {}),
+        ...(options?.signedReasoningReset ? { signedReasoningReset: true } : {}),
       },
       ...(tokens ? { tokens: cloneTokenUsageInfo(tokens) } : {}),
     });

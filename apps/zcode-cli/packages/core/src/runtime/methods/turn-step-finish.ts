@@ -39,6 +39,8 @@ export async function persistToolModelStepFinish(
       completed: Date.now(),
       finish: options.result.finishReason,
       tokens: toTokenUsageInfo(options.result.usage),
+      // 签名修复后的重试成功：落盘标记，之后每个请求都不再发送被判失效的签名块。
+      ...(options.result.signedReasoningReset ? { signedReasoningReset: true } : {}),
     },
     options.modelTraceContext,
     model,

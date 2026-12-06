@@ -116,6 +116,30 @@ function readAnswers(input: unknown): ZCodeUserQuestionAnswers | undefined {
   return isPlainRecord(answers) ? answers : undefined;
 }
 
+/**
+ * Claude 系的 AskUserQuestion 结果是一段 `"问题"="答案"` 文本，不是 JSON。
+ *
+ * 不认这段文本时，这类结果会被当作「没有回答」，消息流里的工具块显示成
+ * 「没有可回答的问题」——用户明明答过了却看不到答案。
+ */
+function parseClaudeAskUserQuestionOutput(output: unknown): ZCodeUserQuestionAnswers | undefined {
+  if (typeof output !== "string" || output.trim().length === 0) {
+    return undefined;
+  }
+
+  const answers: ZCodeUserQuestionAnswers = {};
+  const answerPattern = /"([^"]+)"="([^"]*)"/g;
+  for (const match of output.matchAll(answerPattern)) {
+    const question = match[1]?.trim();
+    if (!question) {
+      continue;
+    }
+    answers[question] = match[2] ?? "";
+  }
+
+  return Object.keys(answers).length > 0 ? answers : undefined;
+}
+
 function parseJsonRecord(output: unknown): Record<string, unknown> | undefined {
   if (isPlainRecord(output)) {
     return output;
@@ -132,6 +156,12 @@ function parseJsonRecord(output: unknown): Record<string, unknown> | undefined {
 }
 
 function readNestedAskUserQuestionAnswers(input: unknown): ZCodeUserQuestionAnswers | undefined {
+  // 先认 Claude 的 `"问题"="答案"` 文本：它既可能就是整段输出，也可能藏在 text 字段里。
+  const directTextAnswers = parseClaudeAskUserQuestionOutput(input);
+  if (directTextAnswers) {
+    return directTextAnswers;
+  }
+
   const record = parseJsonRecord(input);
   if (!record) {
     return undefined;
@@ -154,6 +184,11 @@ function readNestedAskUserQuestionAnswers(input: unknown): ZCodeUserQuestionAnsw
         return itemAnswers;
       }
     }
+  }
+
+  const textAnswers = parseClaudeAskUserQuestionOutput(record.text);
+  if (textAnswers) {
+    return textAnswers;
   }
 
   const rawOutputAnswers = readNestedAskUserQuestionAnswers(record.rawOutput);

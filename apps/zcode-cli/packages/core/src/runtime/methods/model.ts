@@ -158,6 +158,8 @@ export async function runModelTextRequest(
   let text = "";
   let finishReason = "unknown";
   let usage: ModelUsage = {};
+  /** 本次流是否来自签名修复后的重试；由 finish 事件携带。 */
+  let signedReasoningReset = false;
   let providerMetadata: Record<string, unknown> | undefined;
   const reasoning: ModelReasoningContentBlock[] = [];
   const reasoningById = new Map<string, ModelReasoningContentBlock>();
@@ -424,6 +426,8 @@ export async function runModelTextRequest(
           finishReason = event.finishReason;
           usage = event.usage;
           providerMetadata = event.providerMetadata;
+          // 适配层在签名修复后的重试成功时打这个标记；透传到结果，提交 assistant 时落盘。
+          signedReasoningReset = event.signedReasoningReset === true;
           await flushAllToolInputDeltas();
           await enqueueStreamingEventAndDrain({
             assistantMessageId: options.assistantMessageId,
@@ -514,5 +518,6 @@ export async function runModelTextRequest(
     text,
     toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
     usage,
+    ...(signedReasoningReset ? { signedReasoningReset: true } : {}),
   };
 }

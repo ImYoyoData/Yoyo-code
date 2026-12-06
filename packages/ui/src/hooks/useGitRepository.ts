@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ZCodePersistedFileChange,
   ZCodePersistedFileSnapshot,
@@ -85,6 +85,17 @@ const SECTION_ORDER_BY_SOURCE: Record<GitRepositorySourceId, readonly GitChangeS
   staged: ["staged"],
   branch: ["branch"],
 };
+
+/**
+ * 复用 App 已订阅的仓库数据；状态胶囊不额外启动第二个 Git reader。
+ *
+ * 只暴露读侧（workspacePath + state）：胶囊的写操作仍走宿主传入的回调，
+ * 保持单一写入路径。
+ */
+export const GitStatusRepositoryContext = createContext<{
+  workspacePath: string;
+  state: GitPaneRepositoryState;
+} | null>(null);
 
 const EMPTY_IDENTITY: GitIdentity = {
   userName: null,

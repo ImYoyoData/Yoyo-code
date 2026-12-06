@@ -43,6 +43,9 @@ export type ZCodeToolFamily =
   | "file-write"
   | "shell"
   | "search"
+  // 网页抓取与搜索是不同事实：抓取有明确 URL 目标，搜索是查询词。
+  // 分开后卡片能显示目标地址，分享与审批不会隐藏被抓取的页面。
+  | "web-fetch"
   | "todo"
   | "ask-user-question"
   | "agent"
@@ -62,7 +65,7 @@ const TOOL_FAMILY_BY_NAME: Record<ZCodeKnownToolName, ZCodeToolFamily> = {
   Bash: "shell",
   Glob: "search",
   Grep: "search",
-  WebFetch: "search",
+  WebFetch: "web-fetch",
   WebSearch: "search",
   web_search: "search",
   TodoRead: "todo",

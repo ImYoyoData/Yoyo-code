@@ -3,6 +3,7 @@ import {
   executionOutputPreviewSchema,
 } from "@zcode/shared/zcode-protocol-v4";
 import { ExecuteOutput } from "@/ToolCallBlocks/renderers/ExecuteOutput.js";
+import { ExecuteCommand } from "@/ToolCallBlocks/renderers/ExecuteCommand.js";
 import { SquareTerminalIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
@@ -299,10 +300,12 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
       <div className="space-y-3 mb-2 rounded-xl border border-border bg-panel px-4 py-3">
         <div className="space-y-1">
           <div className="flex items-start gap-2 font-sans text-ui-base text-foreground">
-            <span className="shrink-0 text-foreground-subtle">$</span>
-            <pre className="min-w-0 flex-1 block max-h-15 overflow-over truncate whitespace-pre-wrap break-words">
-              {contentParts.executionCommand}
-            </pre>
+            {/* 原命令区只有限高截断、没有阅读完整内容的入口；改用 ExecuteCommand：
+                按实际换行测量并给出展开/收起入口。key 让命令变化时重置展开态。 */}
+            <ExecuteCommand
+              key={contentParts.executionCommand}
+              command={contentParts.executionCommand}
+            />
           </div>
         </div>
 

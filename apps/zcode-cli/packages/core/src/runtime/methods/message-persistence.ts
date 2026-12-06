@@ -278,6 +278,8 @@ export async function persistAssistantMessage(
         error?: { name: string; data?: Record<string, unknown> };
         finish?: string;
         tokens?: ReturnType<typeof toTokenUsageInfo>;
+        /** 本次结果来自签名修复后的重试；写入 metadata 供冷恢复保留。 */
+        signedReasoningReset?: boolean;
       }
     | undefined,
   traceContext: TraceContext,
@@ -328,6 +330,9 @@ export async function persistAssistantMessage(
         transcriptVisibility: "visible",
       },
       anchor: buildProjectionAnchor(traceContext),
+      // 冷恢复按 metadata.signedReasoningReset 还原标记；不落盘的话重启后
+      // 每轮又会把被判失效的签名块发出去。
+      ...(update?.signedReasoningReset ? { metadata: { signedReasoningReset: true } } : {}),
     },
     traceContext,
   );

@@ -33,6 +33,7 @@ import {
   type ToolCallBlockRenderContext,
 } from "@/ToolCallBlocks/shared.js";
 import { isPlainRecord, readRawToolCallInput } from "@/ToolCallBlocks/fileSummaryTypes.js";
+import { ToolCallBlock } from "@/ToolCallBlocks.js";
 import { ToolLayout } from "@/ToolCallBlocks/ToolLayout.js";
 import { EditToolCallBlock } from "@/ToolCallBlocks/renderers/edit.js";
 import { ExecuteToolCallBlock } from "@/ToolCallBlocks/renderers/execute.js";
@@ -367,6 +368,8 @@ function buildPermissionBlockContext(
       toolCall,
       childToolCalls: [],
     } as ToolCallBlockRenderContext["toolCallNode"],
+    // 嵌套工具卡沿用同一渲染器：权限弹层里的子卡与主对话里的卡外观一致。
+    nestedToolRenderer: ToolCallBlock,
     workspacePath,
     // store 耦合剥离：展示组件不再自取 store，主题/代码预览设置由对话框宿主注入。
     theme,

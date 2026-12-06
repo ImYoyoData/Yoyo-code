@@ -26,14 +26,24 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.js";
+import * as RovingFocusGroup from "@radix-ui/react-roving-focus";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select.js";
+import type { ProviderConfigObject } from "@zcode/provider";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.js";
+import { AlertCircle, CheckIcon, ChevronDownIcon, LoaderIcon, PackageIcon } from "lucide-react";
+import {
+  ComposerModelMenu,
+  ComposerThoughtIndicator,
+  isGlmHighspeedModel,
+  type ComposerModelOptions,
+} from "@/chat-input-toolbar/ComposerModelMenu.js";
+import { ComposerTriggerTransition } from "@/chat-input-toolbar/ComposerTriggerTransition.js";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip.js";
-import { AlertCircle, CheckIcon, ChevronDownIcon, LoaderIcon, PackageIcon } from "lucide-react";
 import {
   TID_CHAT_MODEL_SELECT_GROUP,
   TID_CHAT_MODEL_SELECT_ITEM,
@@ -70,6 +80,8 @@ export interface ModelSelectGroup {
   key: string;
   label: string;
   labelBadge?: string;
+  /** 供应商图标；合并面板的供应商行与子菜单标题复用它，缺省用通用模型图标。 */
+  logo?: ProviderConfigObject["logo"];
   directItems?: boolean;
   selectedOptionKey?: string;
   connectionOptions?: ModelSelectConnectionOption[];
@@ -181,6 +193,11 @@ interface ModelConfigSelectProps {
   leadingItems?: readonly ModelSelectGroupItem[];
   /** 触发器里标签之后的小徽标（如「会话模型」「不可用」）；缺省即无。 */
   triggerBadge?: ReactNode;
+  /**
+   * 传入时合并模型与思考档位为一个入口：使用 Popover 承载本地模型搜索和离散档位滑杆。
+   * 省略时保持原有的 DropdownMenu 两级菜单。
+   */
+  composerOptions?: ComposerModelOptions;
 }
 
 export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
@@ -224,6 +241,7 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
   contentAlign = "start",
   leadingItems,
   triggerBadge,
+  composerOptions,
 }: ModelConfigSelectProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
@@ -336,6 +354,40 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
         </>
       );
 
+      if (composerOptions) {
+        return (
+          <RovingFocusGroup.Item
+            key={itemKey}
+            asChild
+            active={itemSelected}
+            focusable={!pending && !itemLocked}
+          >
+            <button
+              {...commonProps}
+              type="button"
+              role="option"
+              aria-selected={itemSelected}
+              aria-disabled={itemLocked || Boolean(pending)}
+              className={cn(
+                "relative flex w-full min-h-8 items-center gap-2 rounded-md py-1.5 pl-2 pr-8 text-left text-ui-base outline-none hover:bg-menu-hover focus-visible:bg-menu-hover disabled:pointer-events-none",
+                itemLocked && "cursor-not-allowed text-foreground-subtlest",
+              )}
+              onClick={() => {
+                if (!itemLocked && !pending) handleModelValueChange(item.value);
+              }}
+            >
+              {content}
+              {itemSelected && !itemLocked ? (
+                <CheckIcon
+                  aria-hidden="true"
+                  className="absolute right-2 size-4 text-foreground-subtle"
+                />
+              ) : null}
+            </button>
+          </RovingFocusGroup.Item>
+        );
+      }
+
       if (itemLocked) {
         return (
           <DropdownMenuItem
@@ -365,21 +417,30 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
       );
     },
     [
+      composerOptions,
       handleModelValueChange,
       handlePopoverOpenChange,
       isItemLocked,
       lockReasonMessage,
       normalizedValue,
+      pending,
     ],
   );
 
   const renderModelItems = useCallback(
-    (items: readonly ModelSelectGroupItem[]) => (
-      <DropdownMenuRadioGroup value={normalizedValue}>
-        {items.map((item) => renderModelItem(item))}
-      </DropdownMenuRadioGroup>
-    ),
-    [normalizedValue, renderModelItem],
+    (items: readonly ModelSelectGroupItem[]) =>
+      composerOptions ? (
+        <RovingFocusGroup.Root asChild orientation="vertical" loop>
+          <div role="listbox" aria-label={composerOptions.modelsLabel}>
+            {items.map((item) => renderModelItem(item))}
+          </div>
+        </RovingFocusGroup.Root>
+      ) : (
+        <DropdownMenuRadioGroup value={normalizedValue}>
+          {items.map((item) => renderModelItem(item))}
+        </DropdownMenuRadioGroup>
+      ),
+    [composerOptions, normalizedValue, renderModelItem],
   );
 
   const renderGroupLabel = useCallback(
@@ -469,7 +530,8 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
 
   const renderedFooterActions = useMemo<ModelSelectFooterAction[]>(() => {
     const actions = [...footerActions];
-    if (showManageModelsAction && manageModelsLabel) {
+    // 合并面板把「管理模型」放在面板内部，避免与 Footer 重复出现同一入口。
+    if (!composerOptions && showManageModelsAction && manageModelsLabel) {
       actions.push({
         key: "manage-models",
         label: manageModelsLabel,
@@ -477,10 +539,64 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
       });
     }
     return actions;
-  }, [footerActions, manageModelsLabel, onManageModels, showManageModelsAction]);
+  }, [
+    composerOptions,
+    footerActions,
+    manageModelsLabel,
+    onManageModels,
+    showManageModelsAction,
+  ]);
+
+  // 合并入口按选中模型名称派生 Highspeed 视觉，避免内部 value 含关键字时误触发。
+  const highspeed = isGlmHighspeedModel(
+    modelGroups.flatMap((group) => group.items).find((item) => item.value === normalizedValue)
+      ?.name ?? "",
+  );
+  const hasSelectedModel = Boolean(normalizedValue);
+  // 展开期间把触发器收成「选择模型」，避免短模型名或图标态把文案截断。
+  const showSelectionLabel = Boolean(composerOptions && open && hasSelectedModel);
+  // 搜索与滑杆是独立表单控件；Dropdown 的悬停焦点和 typeahead 会打断输入，合并入口改用 Popover。
+  const PickerRoot = composerOptions ? Popover : DropdownMenu;
+  const PickerTrigger = composerOptions ? PopoverTrigger : DropdownMenuTrigger;
+
+  const triggerContents = showSelectionLabel ? (
+    <span className="min-w-0 flex-1 truncate text-center text-foreground-subtle">
+      {composerOptions!.selectModelLabel}
+    </span>
+  ) : (
+    <>
+      <PackageIcon
+        className={cn("pointer-events-none size-4 shrink-0 text-current", triggerIconClassName)}
+        aria-hidden="true"
+      />
+      <span className={triggerLabelClassName} title={currentTriggerTitle}>
+        <RollingToolbarLabel
+          label={currentTriggerLabel}
+          prefix={pending ? undefined : triggerLabelPrefix}
+          prefixClassName={triggerLabelPrefixClassName}
+          value={pending ? undefined : triggerLabelValue}
+        />
+      </span>
+      {composerOptions && hasSelectedModel ? (
+        <ComposerThoughtIndicator options={composerOptions} highspeed={highspeed} />
+      ) : null}
+      {triggerBadge}
+      {pending ? (
+        <LoaderIcon className="pointer-events-none size-3.5 animate-spin text-foreground" />
+      ) : null}
+      {!pending && (
+        <ChevronDownIcon
+          className={cn(
+            "pointer-events-none size-3.5 text-foreground-subtle",
+            indicatorClassName,
+          )}
+        />
+      )}
+    </>
+  );
 
   const modelTrigger = (
-    <DropdownMenuTrigger asChild>
+    <PickerTrigger asChild>
       <Button
         type="button"
         variant="ghost"
@@ -496,36 +612,19 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
           triggerClassName,
         )}
       >
-        <PackageIcon
-          className={cn("pointer-events-none size-4 shrink-0 text-current", triggerIconClassName)}
-          aria-hidden="true"
-        />
-        <span className={triggerLabelClassName} title={currentTriggerTitle}>
-          <RollingToolbarLabel
-            label={currentTriggerLabel}
-            prefix={pending ? undefined : triggerLabelPrefix}
-            prefixClassName={triggerLabelPrefixClassName}
-            value={pending ? undefined : triggerLabelValue}
-          />
-        </span>
-        {triggerBadge}
-        {pending ? (
-          <LoaderIcon className="pointer-events-none size-3.5 animate-spin text-foreground" />
-        ) : null}
-        {!pending && (
-          <ChevronDownIcon
-            className={cn(
-              "pointer-events-none size-3.5 text-foreground-subtle",
-              indicatorClassName,
-            )}
-          />
+        {composerOptions ? (
+          <ComposerTriggerTransition open={showSelectionLabel}>
+            {triggerContents}
+          </ComposerTriggerTransition>
+        ) : (
+          triggerContents
         )}
       </Button>
-    </DropdownMenuTrigger>
+    </PickerTrigger>
   );
 
   return (
-    <DropdownMenu open={open} onOpenChange={handlePopoverOpenChange}>
+    <PickerRoot open={open} onOpenChange={handlePopoverOpenChange}>
       {tooltipTitle ? (
         <ControlHintTooltip
           title={guideTooltipOpen && guideTooltipTitle ? guideTooltipTitle : tooltipTitle}
@@ -540,6 +639,42 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
         modelTrigger
       )}
       {open ? (
+        composerOptions ? (
+          <PopoverContent
+            align={contentAlign}
+            side={contentSide}
+            collisionPadding={12}
+            data-testid="composer-model-panel"
+            aria-label={composerOptions.selectModelLabel}
+            className="w-max min-w-48 max-w-[calc(100vw-2rem)] rounded-xl p-1"
+          >
+            <ComposerModelMenu
+              groups={modelGroups}
+              normalizedValue={normalizedValue}
+              options={composerOptions}
+              isItemLocked={isItemLocked}
+              onSelectModel={handleModelValueChange}
+              renderItems={renderModelItems}
+              renderConnection={renderProviderConnectionHeader}
+              providerFooter={
+                showManageModelsAction && manageModelsLabel ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="mt-1 w-full min-h-8 justify-start gap-2 px-2"
+                    data-model-footer-action="manage-models"
+                    onClick={() => {
+                      handlePopoverOpenChange(false);
+                      onManageModels?.();
+                    }}
+                  >
+                    {manageModelsLabel}
+                  </Button>
+                ) : null
+              }
+            />
+          </PopoverContent>
+        ) : (
         <DropdownMenuContent
           className={cn(
             shouldShowProviderLevel
@@ -657,7 +792,8 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
             </div>
           ) : null}
         </DropdownMenuContent>
+        )
       ) : null}
-    </DropdownMenu>
+    </PickerRoot>
   );
 });
