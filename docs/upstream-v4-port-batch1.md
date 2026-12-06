@@ -6,13 +6,16 @@
 
 ## 一、来源
 
-| 项目        | 内容                                                                                                  |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| 仓库地址    | <https://github.com/zai-org/ZCode>                                                                    |
-| 参考 commit | [`a4b4445`](https://github.com/zai-org/ZCode/commit/a4b4445141eb7d3b3e99eada9292775383bfc44e)         |
-| commit 说明 | `chore: sync ZCode source v4.0.0`（即 `v4.0.0` tag）                                                  |
-| 本仓库基类  | `578d59a0`（`v3.22.2`）                                                                               |
-| 本仓库改动  | `67cefce1`、`526b4710`、`cf51d252`、`9aa41b72`（分支 `feat/composer-thought-slider-status-capsules`） |
+| 项目        | 内容                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| 仓库地址    | <https://github.com/zai-org/ZCode>                                                                |
+| 参考 commit | [`a4b4445`](https://github.com/zai-org/ZCode/commit/a4b4445141eb7d3b3e99eada9292775383bfc44e)     |
+| commit 说明 | `chore: sync ZCode source v4.0.0`（即 `v4.0.0` tag）                                              |
+| 本仓库基类  | `578d59a0`（`v3.22.2`）                                                                           |
+| 本仓库地址  | <https://github.com/ImYoyoData/Yoyo-code>                                                         |
+| 本仓库改动  | `578d59a0..v3.24.1`（30 个提交，完整 diff 见下方「改动区间」）                                    |
+| 改动区间    | <https://github.com/ImYoyoData/Yoyo-code/compare/v3.22.2...v3.24.1>                               |
+| 上游对照    | 取码与检索方式见 [v4-port-summary.md](./v4-port-summary.md) 的「仓库地址（给其他 Agent 检索用）」 |
 
 ### 关于两边的关系
 

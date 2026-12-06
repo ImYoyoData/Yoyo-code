@@ -10,6 +10,46 @@
 | 落地版本 | **v3.24.0 / v3.24.1**                                                                                                          |
 | 提交数   | 30（含 2 个发布提交）                                                                                                          |
 
+## 仓库地址（给其他 Agent 检索用）
+
+| 角色           | 地址                                                                               | 用途                                 |
+| -------------- | ---------------------------------------------------------------------------------- | ------------------------------------ |
+| 上游（对照源） | <https://github.com/zai-org/ZCode>                                                 | 所有「上游实现长什么样」都以这里为准 |
+| 上游目标提交   | <https://github.com/zai-org/ZCode/commit/a4b4445141eb7d3b3e99eada9292775383bfc44e> | 即 `v4.0.0` tag，本文全部对照基于它  |
+| 本仓库         | <https://github.com/ImYoyoData/Yoyo-code>                                          | 移植落地处                           |
+| 本次改动区间   | <https://github.com/ImYoyoData/Yoyo-code/compare/v3.22.2...v3.24.1>                | 30 个提交的完整 diff                 |
+
+### 直接取上游代码的方式
+
+```bash
+# 只取那一个提交，不合并、不改本地工作区
+git remote add upstream https://github.com/zai-org/ZCode.git
+git fetch upstream tag v4.0.0 --no-tags
+
+# 建只读工作树，便于逐文件对照（推荐，避免污染当前分支）
+git worktree add ../zcode-upstream-v4 v4.0.0
+
+# 用完清理
+git worktree remove ../zcode-upstream-v4 --force
+```
+
+### 检索建议
+
+- **上游路径 = 本地路径**：两边包结构一致（`packages/ui`、`packages/shared`、`apps/zcode-cli`），
+  直接按同名文件 diff 即可，例如：
+
+  ```bash
+  diff packages/ui/src/v4/ConversationStatusPanel.tsx \
+       ../zcode-upstream-v4/packages/ui/src/v4/ConversationStatusPanel.tsx
+  ```
+
+- **架构不同，不能 merge**：本仓库 fork 自上游 `v3.14.0`（`872ad960`），之后各自演进。
+  上游用压缩的 `chore: sync ZCode source vX.Y.Z` 提交，合并基点早已失效，只能手工移植。
+- **上游缺陷记录**：`docs/issues/` 下按主题分目录，`Status: done` 表示上游已修；
+  `needs-triage` 表示上游自己都还没修，不要当成「已修 bug」搬。
+- **`#src/` 是上游内部别名**：上游 `packages/services`、`packages/shared` 内部用 `#src/...`，
+  本地对应位置用相对路径，移植时需改写（已在各提交里处理）。
+
 ---
 
 ## 一、新增功能
