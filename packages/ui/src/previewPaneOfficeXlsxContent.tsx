@@ -3,7 +3,7 @@ import { XlsxViewer, setWasmSource, type XlsxViewerController } from "@extend-ai
 import xlsxWasmUrl from "@extend-ai/react-xlsx/duke_sheets_wasm_bg.wasm?url";
 import { cn } from "@/components/lib/utils.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { installDocumentLinkSafety } from "@/lib/officeFilePreview.js";
+import { installDocumentLinkSafety, sanitizeDocumentHref } from "@/lib/officeFilePreview.js";
 import { logger } from "@/logger.js";
 
 setWasmSource(xlsxWasmUrl);
@@ -151,6 +151,19 @@ export function PreviewPaneOfficeXlsxContent({
     const root = viewerRef.current;
     return root ? installDocumentLinkSafety(root, onOpenBrowserUrl) : undefined;
   }, [onOpenBrowserUrl]);
+  // Canvas 单元格、图片与形状的链接不走 <a>，DOM 级拦截看不到；它们共用一个出口，
+  // 由宿主回调接管，绝不能回落到 window.open。
+  const handleOpenLink = useCallback(
+    (href: string) => {
+      const safeHref = sanitizeDocumentHref(href);
+      if (!safeHref || safeHref.startsWith("#")) {
+        logger.warn("[PreviewPane] 已阻断 Excel 不安全外链", { path: sourcePath });
+        return;
+      }
+      onOpenBrowserUrl?.(safeHref);
+    },
+    [onOpenBrowserUrl, sourcePath],
+  );
 
   return (
     <div
@@ -166,6 +179,7 @@ export function PreviewPaneOfficeXlsxContent({
         readOnly
         rounded={false}
         showDefaultToolbar={false}
+        onOpenLink={handleOpenLink}
         toolbar={renderSheetTabs}
         loadingState={
           <div
