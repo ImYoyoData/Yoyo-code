@@ -148,7 +148,8 @@ export const workflowLaunchMetaSchema = z.object({
   description: z.string().max(500).optional(),
   // 启动前编译得到的 create_workflow display（有界因果图 + 诊断）：run 详情侧板按 toolCallId 找
   // 「发起行」取图，直接启动没有工具行，图从这里取。与工具行 display 同一 schema。
-  display: toolCallCreateWorkflowDisplaySchema.optional(),
+  // 装饰载荷：解析不过退化为「无图」，不让整帧失败。
+  display: toolCallCreateWorkflowDisplaySchema.optional().catch(undefined),
   // 本次 run 实际执行的脚本原文（侧板 Script 区），对应工具行的 input.script；上界与 contracts
   // WORKFLOW_LAUNCH_SCRIPT_MAX_CHARS 同值。
   script: z.string().max(256_000).optional(),

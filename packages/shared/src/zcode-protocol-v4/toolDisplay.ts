@@ -151,9 +151,20 @@ const toolResultDisplaySchema = z.discriminatedUnion("kind", [
 export type ToolResultDisplay = z.infer<typeof toolResultDisplaySchema>;
 
 // toolCall。终态 output 全档统一 head+tail 截断，超出走 truncated.ref 按需拉。
+//
+// ⚠ display 在信封层**不设门**（`.optional().catch(undefined)`）：解析不过就退化成
+// 「这张卡没有载荷」，而不是让整条 row、整帧、整条订阅失败。四个嵌入点共用这条规则：
+// 本文件的 toolOutputSchema、rows.ts 的 toolCallRow、snapshot.ts 的确认预览、
+// workflow-row-meta.ts 的启动行图。
+//
+// 根因：display 是装饰载荷，却长在 liveness 关键的信封里。CLI 给某个工具加了一个
+// display 键、渲染侧镜像没跟上时，整帧会被 frameAssemblyInvalidPayload 拒；恢复阶梯
+// 在同一份内容上重试，而每次快照都重放同一份存量载荷，会话于是永不自愈。
+// 严格性没有丢：渲染侧 readToolResultDisplay 本来就按 kind 逐个 strict 解析，
+// 失败即回 undefined、卡片退化成纯文本。
 export const toolOutputSchema = z.object({
   text: z.string(),
-  display: toolResultDisplaySchema.optional(),
+  display: toolResultDisplaySchema.optional().catch(undefined),
   truncated: z
     .object({
       totalBytes: z.number(),
