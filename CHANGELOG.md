@@ -3,6 +3,36 @@
 本文件由 `scripts/release/prepare-release.mjs` 自动维护：每次发布在标题下方插入一条双语条目。
 This file is maintained by the release workflow; each release prepends a bilingual entry.
 
+## v3.24.3 — 2026-12-06
+
+## 中文
+
+版本 **v3.24.3**（2026-12-06）
+
+### 文档
+
+- 补上上游与本仓库的地址，便于其他 Agent 直接检索对照
+
+
+## English
+
+Release **v3.24.3** (2026-12-06)
+
+### Documentation
+
+- 补上上游与本仓库的地址，便于其他 Agent 直接检索对照
+
+
+---
+
+1 条提交只写了单一语言，因此只显示原文。在提交信息正文里加 `EN:` / `ZH:` 行即可同时生成两种语言。
+
+1 commit(s) were single-language and are shown as-written. Add `EN:` / `ZH:` lines to the commit body to render both languages.
+
+---
+
+提交对照 / Full diff: https://github.com/ImYoyoData/Yoyo-code/compare/v3.24.2...v3.24.3
+
 ## v3.24.2 — 2026-12-06
 
 ## 中文
