@@ -8,6 +8,7 @@ import type {
 } from "@zcode/contracts";
 import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
 import { getStatusCode, unwrapRetryError } from "./failure-inspection.js";
+import { hasOpenAiEncryptedReasoning } from "./transform.js";
 
 const EMPTY_ASSISTANT_CONTENT_FALLBACK = "(no content)";
 const REJECTED_REASONING_FALLBACK = "[Thinking removed]";
@@ -50,12 +51,19 @@ export function normalizeReasoningHistory(
 function removeReasoningBeforeRepairMarker(
   messages: ModelInputMessage[],
 ): ModelInputMessage[] {
+  return removeReasoningBeforeRepairMarkerWith(messages, removeRejectedReasoning);
+}
+
+function removeReasoningBeforeRepairMarkerWith(
+  messages: ModelInputMessage[],
+  removeRejected: (messages: ModelInputMessage[]) => ModelInputMessage[],
+): ModelInputMessage[] {
   const markerIndex = messages.findLastIndex(
     (message) => message.role === "assistant" && message.signedReasoningReset === true,
   );
   if (markerIndex <= 0) return messages;
   const before = messages.slice(0, markerIndex);
-  const repaired = removeRejectedReasoning(before);
+  const repaired = removeRejected(before);
   return repaired === before ? messages : [...repaired, ...messages.slice(markerIndex)];
 }
 
@@ -81,16 +89,36 @@ function removeRejectedReasoning(messages: ModelInputMessage[]): ModelInputMessa
   return result;
 }
 
+/**
+ * 推理被服务端拒绝后的请求副本修复。
+ *
+ * 两条独立路径：Anthropic 的 thinking 签名被拒、OpenAI Responses 的加密推理被拒。
+ * 两者都只改本次请求副本，不改 canonical history——标记落盘由调用方在成功后完成。
+ */
+export function repairReasoningHistoryAfterRejection(
+  projectedMessages: ModelInputMessage[],
+  error: unknown,
+  providerKind: "anthropic" | "openai" | "openai-compatible",
+): ModelInputMessage[] | undefined {
+  // 调用方传入的已经是逻辑请求入口完成结构归一化后的副本。这里仅执行拒绝清理，
+  // 不能再次运行结构 passes，否则会删除刚补出的 assistant 占位并改变轮次边界。
+  let repaired: ModelInputMessage[];
+  if (providerKind === "anthropic" && isThinkingSignatureRejection(error)) {
+    repaired = removeRejectedReasoning(projectedMessages);
+  } else if (providerKind === "openai" && isOpenAiEncryptedReasoningRejection(error)) {
+    repaired = removeOpenAiEncryptedReasoning(projectedMessages);
+  } else {
+    return undefined;
+  }
+  return repaired === projectedMessages ? undefined : repaired;
+}
+
+/** @deprecated 保留给只走 Anthropic 的旧调用点；新代码用 repairReasoningHistoryAfterRejection。 */
 export function repairReasoningHistoryAfterSignatureRejection(
   projectedMessages: ModelInputMessage[],
   error: unknown,
 ): ModelInputMessage[] | undefined {
-  if (!isThinkingSignatureRejection(error)) return undefined;
-
-  // 调用方传入的已经是逻辑请求入口完成结构归一化后的副本。这里仅执行签名拒绝清理，
-  // 不能再次运行结构 passes，否则会删除刚补出的 assistant 占位并改变轮次边界。
-  const repaired = removeRejectedReasoning(projectedMessages);
-  return repaired === projectedMessages ? undefined : repaired;
+  return repairReasoningHistoryAfterRejection(projectedMessages, error, "anthropic");
 }
 
 function isThinkingSignatureRejection(error: unknown): boolean {
@@ -114,6 +142,7 @@ function isThinkingSignatureRejection(error: unknown): boolean {
 function removeCrossModelReasoning(
   messages: ModelInputMessage[],
   targetModel: { modelId: ModelId; providerId: ModelProviderId } | undefined,
+  isModelBound: (block: ModelReasoningContentBlock) => boolean = isSignedOrRedactedReasoning,
 ): ModelInputMessage[] {
   if (!targetModel) return messages;
 
@@ -125,8 +154,55 @@ function removeCrossModelReasoning(
     ) {
       return false;
     }
-    return isSignedOrRedactedReasoning(block);
+    return isModelBound(block);
   });
+}
+
+/**
+ * OpenAI Responses 的加密推理投影。
+ *
+ * 密文绑定生成它的模型与服务；换模型/Provider 后上游无法校验，沿用签名推理的同一身份规则
+ * 切换后删除；修复标记之前的密文同样按修复重试的规则删除。
+ * Anthropic 的其余结构归一化（占位补全、user 合并）不适用于 Responses。
+ */
+export function normalizeOpenAiReasoningHistory(
+  messages: ModelInputMessage[],
+  targetModel: { modelId: ModelId; providerId: ModelProviderId },
+): ModelInputMessage[] {
+  const compatibleHistory = removeCrossModelReasoning(
+    messages,
+    targetModel,
+    hasOpenAiEncryptedReasoning,
+  );
+  return removeReasoningBeforeRepairMarkerWith(compatibleHistory, removeOpenAiEncryptedReasoning);
+}
+
+/** 只删带密文的块；Responses 接受没有输出项的 assistant 轮次，不需要 Anthropic 那样补占位文本。 */
+function removeOpenAiEncryptedReasoning(messages: ModelInputMessage[]): ModelInputMessage[] {
+  return filterReasoningBlocks(messages, hasOpenAiEncryptedReasoning);
+}
+
+/**
+ * OpenAI Responses 拒绝带回的加密推理时的结构化错误码。
+ *
+ * 换组织 API Key、网关路由到别的上游账号、会话闲置后密文过期，上游都会拒绝；
+ * Provider/模型身份不变时跨模型规则拦不住，不处理的话后续每个请求（含 compact）
+ * 都会重放同一段密文并失败。
+ */
+const OPENAI_INVALID_ENCRYPTED_CONTENT_CODE = "invalid_encrypted_content";
+// 不带 code 的兼容网关的已确认原文：先点名密文，再说明校验失败或过期。
+const ENCRYPTED_CONTENT_NAMES = ["encrypted content", "encrypted_content"] as const;
+const ENCRYPTED_CONTENT_REJECTION_PHRASES = ["could not be verified", "has expired"] as const;
+
+export function isOpenAiEncryptedReasoningRejection(error: unknown): boolean {
+  const unwrapped = unwrapRetryError(error);
+  if (getStatusCode(unwrapped) !== 400) return false;
+  const message = errorMessage(unwrapped).toLowerCase();
+  return (
+    message.includes(OPENAI_INVALID_ENCRYPTED_CONTENT_CODE) ||
+    (ENCRYPTED_CONTENT_NAMES.some((name) => message.includes(name)) &&
+      ENCRYPTED_CONTENT_REJECTION_PHRASES.some((phrase) => message.includes(phrase)))
+  );
 }
 
 function areReasoningProvidersCompatible(

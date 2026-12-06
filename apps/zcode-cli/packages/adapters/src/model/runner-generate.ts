@@ -55,7 +55,7 @@ import type {
 import { resolveModelForAttempt, RuntimeHeadersRefreshError } from "./runner-runtime-headers.js";
 import { retryAllowedByFailurePolicy } from "./workflow-model-failure-policy.js";
 import { modelFailureStatusFields, providerRequestIdFromHeaders } from "./runner-telemetry.js";
-import { repairReasoningHistoryAfterSignatureRejection } from "./reasoning-history-normalization.js";
+import { repairReasoningHistoryAfterRejection } from "./reasoning-history-normalization.js";
 import { admitAttempt, type AttemptAdmission } from "./request-admission.js";
 import {
   retryAttemptLoopContinues,
@@ -367,8 +367,13 @@ export async function runGenerateText(input: {
         getResponseHeaders(unwrapRetryError(error)),
       );
       const repairedMessages =
-        !signatureRepairAttempted && resolved.providerKind === "anthropic"
-          ? repairReasoningHistoryAfterSignatureRejection(requestMessages, error)
+        !signatureRepairAttempted &&
+        (resolved.providerKind === "anthropic" || resolved.providerKind === "openai")
+          ? repairReasoningHistoryAfterRejection(
+              requestMessages,
+              error,
+              resolved.providerKind,
+            )
           : undefined;
       const retryWithRepairedHistory = repairedMessages !== undefined;
       if (repairedMessages) {

@@ -85,7 +85,7 @@ import {
   providerRequestIdFromHeaders,
   readModelFailureErrorPhase,
 } from "./runner-telemetry.js";
-import { repairReasoningHistoryAfterSignatureRejection } from "./reasoning-history-normalization.js";
+import { repairReasoningHistoryAfterRejection } from "./reasoning-history-normalization.js";
 
 type StreamFailurePhase = "request_setup" | "response_body";
 
@@ -186,12 +186,16 @@ export async function* runStreamText(input: {
     let streamStallCount = 0;
     let streamOutputCommitted = false;
     const repairThinkingSignatureRejection = (error: unknown): boolean => {
-      if (signatureRepairAttempted || resolved.providerKind !== "anthropic") {
+      if (
+        signatureRepairAttempted ||
+        (resolved.providerKind !== "anthropic" && resolved.providerKind !== "openai")
+      ) {
         return false;
       }
-      const repairedMessages = repairReasoningHistoryAfterSignatureRejection(
+      const repairedMessages = repairReasoningHistoryAfterRejection(
         requestMessages,
         error,
+        resolved.providerKind,
       );
       if (!repairedMessages) return false;
 

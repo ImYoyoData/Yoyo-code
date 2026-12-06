@@ -383,6 +383,18 @@ function objectRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
+/**
+ * 是否为 OpenAI Responses 带回的加密推理块。
+ *
+ * 密文绑定生成它的模型与服务；换模型/Provider、换组织 API Key、网关路由到别的上游账号
+ * 或密文过期后，上游都会拒绝。判定放在这里，请求投影与拒绝修复共用同一口径。
+ */
+export function hasOpenAiEncryptedReasoning(block: { providerOptions?: unknown }): boolean {
+  const encrypted = objectRecord(objectRecord(block.providerOptions).openai)
+    .reasoningEncryptedContent;
+  return typeof encrypted === "string" && encrypted.length > 0;
+}
+
 const EMPTY_USER_CONTENT_FALLBACK = "(no content)";
 
 function toAiSdkUserContent(
