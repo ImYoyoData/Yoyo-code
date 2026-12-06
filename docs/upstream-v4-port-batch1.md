@@ -1,4 +1,4 @@
-# 上游 4.0 移植说明（第 1–3 批：合并面板 + 状态胶囊）
+# 上游 4.0 移植说明（第 1–9 批：合并面板、状态胶囊、工具卡与会话展示）
 
 本文记录从上游 ZCode 4.0 分三批移植的功能，包括来源、具体改动、涉及文件与当前进度。
 
@@ -41,6 +41,9 @@
 | 第 3 批 | `9aa41b72` | 活跃胶囊纳入子代理运行项                     |
 | 第 4 批 | `a03c3b02` | 子代理停止（复用 cancelBackgroundWork）      |
 | 第 5 批 | `e29e894b` | 工具卡进度条与展示能力装配                   |
+| 第 6 批 | `e8a06745` | 工具卡 web-fetch 渲染器与命令展开入口        |
+| 第 7 批 | `0d9c3c0c` | 会话工具（List/Read/Send/Wait）只读展示模块  |
+| 第 8 批 | `ea91a6d3` | 上游原版快捷键键帽                           |
 
 另有若干同批完成的基础设施改动（Git 数据 context、i18n 词条、`ModelSelectGroup.logo`）。
 
@@ -196,7 +199,7 @@
 
 ## 八、当前进度与后续
 
-第一批完成上述两块功能。上游 4.0 相对本仓库仍有大量未移植内容：
+上游 4.0 相对本仓库仍有大量未移植内容：
 
 | 范围                                                       | 缺失源码文件数（不含测试/文档）                                                                               |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -209,6 +212,27 @@
 | `packages/zcode-server-cli`                                | 7                                                                                                             |
 | `packages/client`、`packages/server`、`packages/zcode-cua` | 各 3–7                                                                                                        |
 | 本地不存在的包                                             | `session-control`、`stream-animate`、`design-runtime`、`e2e-report`、`plugin-api`、`share-ui`、`web-share` 等 |
+
+### 已识别的整块未移植功能（需按功能域单独立项）
+
+这些不是「少一个渲染器」级别的缺口，而是跨协议 + CLI + UI 三层的子系统。强行只搬 schema 会产生「有字段但永远为空」的假功能，因此没有做：
+
+| 功能                                                   | 根依赖                                                                                                                         | 规模证据                                                        | 影响                                                                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **工作流留白补全**（`FillWorkflowHole`）               | `workflowRunHoleSchema`（`WorkflowRunHole`）、`workflow-runs-holes/caps/entries/eviction/unlisted/tables/delta` 七个协议子模块 | 留白相关 CLI 文件 54 个；协议侧本地 1668 行 vs 上游 3777 行     | 第 6 批的 `workflow-fill-row`、`WorkflowRetuneRow`、`createWorkflowHoleInput`、`WorkflowPermissionHoles` 全部依赖它 |
+| **assistant 内容块顺序**（`blockIndex`）               | `orderedAssistantItems` + contracts 层 `blockIndex` 字段                                                                       | `transform.ts` 本地 513 行 vs 上游 623 行                       | 上游用它保证 Anthropic「工具调用在文本之后」的排列，并让请求排列与归约判定共用同一顺序                              |
+| **签名修复标记**（`signedReasoningReset`）             | `removeReasoningBeforeRepairMarker` + `AssistantMessageInfo.metadata` 落点                                                     | `reasoning-history-normalization.ts` 本地 295 行 vs 上游 475 行 | **真实 bug**：本地每次请求都会先 400 再本地修复重试，每轮多一次失败请求；上游修复后后续请求前缀与修复那次逐字节一致 |
+| **OpenAI 加密推理拒绝**（`invalid_encrypted_content`） | `isOpenAiEncryptedReasoningRejection` + `normalizeOpenAiReasoningHistory`                                                      | 同上文件                                                        | **真实 bug**：换组织 API Key / 网关换上游账号 / 密文过期后，每个请求（含 compact）都重放同一段密文并失败            |
+| **应用控制**（`services/app-control/`）                | 9 个文件（discovery/execution/observation/reverseRpc 等）                                                                      | 全新子系统                                                      | 桌面应用控制能力                                                                                                    |
+| **Bots（飞书）**                                       | `services/bots/` 30+ 文件                                                                                                      | 全新子系统                                                      | 属排除范围（云服务账号）                                                                                            |
+| **preinstalled-tools / document-tool-preinstall**      | 详见 `docs/issues/`                                                                                                            | 文档型工具链                                                    | 依赖预装二进制分发                                                                                                  |
+
+### 明确排除（按需求）
+
+- 语音能力
+- 云服务账号、coding plan 套餐分组、云端订阅
+- OTLP/ARMS 遥测看板（依赖云监控）
+- 飞书 Bots
 
 后续按功能域分批推进，先做 UI 与 CLI 主线，每批独立验证与提交。
 
