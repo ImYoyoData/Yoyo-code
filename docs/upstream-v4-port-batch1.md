@@ -241,6 +241,7 @@
 | **手机远控**                          | `packages/client` 的 relay 协议 v2（1025 行）+ UI shell + services + relay 服务                                           | 本地完全没有 web remote control 代码                                                                  |
 | **多宿主任务列表**                    | `ZCodeTaskListQuery` + `scope: "host"` + `getDirectoryRevision`                                                           | 与 server 远端同源                                                                                    |
 | **命令/设置 scope 体系**              | `packages/ui/src/settings-scope`（470+ 行）                                                                               | 上游用它产出 `cacheAuthorityKey`，本地缺失导致上一项修复当前不生效                                    |
+| **按 scope 分库的迁移系统**           | `tasksDatabase/migrations` 的 `scope` 三态 + source-server schema + v2 账本 + 冲突表                                      | 实测：所有 server 远端 / 设置 scope / 应用控制最终都压在这里；本地迁移器只有单库三条例行迁移          |
 
 ### 明确排除（按需求）
 
@@ -257,6 +258,23 @@
 - 依赖不闭合的（例如只搬协议 schema 而不接 CLI 归约）会产生「有字段但永远为空」的假功能，
   比不移植更糟，因此整块保留、并在本文档记录依赖链。
 - 跨协议 + CLI + UI 的子系统按层推进，每层单独验证后提交。
+
+### 收口结论（2026-12-06）
+
+本轮按「能安全交付」的标准收口，已发布 **v3.24.0**。剩余五项都属于需要独立立项的子系统，
+依赖顺序明确：
+
+```text
+按 scope 分库的迁移系统
+        └── server 远端（RemoteTarget kind: "server"）
+                ├── project / project-storage
+                │        └── 应用控制 app-control
+                └── settings-scope（产出 cacheAuthorityKey）
+手机远控（relay v2）—— 与上面平级，可独立开工
+工作流留白 FillWorkflowHole —— 与上面平级，可独立开工
+```
+
+继续推进时按此顺序，每个子系统单独验证、单独发布；不要在依赖未闭合时先搬协议 schema。
 
 ## 九、已知取舍
 
