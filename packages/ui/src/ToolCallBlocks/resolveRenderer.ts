@@ -47,6 +47,7 @@ import { SendMessageToolCallBlock } from "@/ToolCallBlocks/renderers/send-messag
 import { SkillToolCallBlock } from "@/ToolCallBlocks/renderers/skill.js";
 import { SubmitResultToolCallBlock } from "@/ToolCallBlocks/renderers/submit-result.js";
 import { SwitchModeToolCallBlock } from "@/ToolCallBlocks/renderers/switch-mode.js";
+import { WebFetchToolCallBlock } from "@/ToolCallBlocks/renderers/web-fetch.js";
 import { TaskOutputToolCallBlock } from "@/ToolCallBlocks/renderers/task-output.js";
 import { TaskStopToolCallBlock } from "@/ToolCallBlocks/renderers/task-stop.js";
 import { TodoToolCallBlock } from "@/ToolCallBlocks/renderers/todo.js";
@@ -161,6 +162,8 @@ export function resolveToolCallRenderer(context: ToolCallBlockRenderContext) {
       return ExploreToolCallBlock;
     case "switch-mode":
       return SwitchModeToolCallBlock;
+    case "web-fetch":
+      return WebFetchToolCallBlock;
     case "search":
       return SearchToolCallBlock;
     case "shell":
