@@ -190,20 +190,30 @@ export class MessageHistoryImpl implements MessageHistory {
     options?: { signedReasoningReset?: boolean },
   ): void {
     const reasoningBlocks = reasoning?.map((block) => cloneReasoningBlock(block)) ?? [];
+    // 记录块到达序号：请求投影据 blockIndex 还原顺序并执行 Anthropic 的
+    // 「tool_use 必须在文本之后」规则。这里按当前组装顺序编号（推理 → 正文 → 工具），
+    // 与 transform 产出的顺序一致，因此不改变现有请求；目的是让契约在后续 pass
+    // 删除/移动块后仍能表达相对顺序。
+    const contentBlocks =
+      reasoningBlocks.length > 0
+        ? [
+            ...reasoningBlocks,
+            ...(content.length > 0 ? [{ type: "text" as const, text: content }] : []),
+          ]
+        : content;
+    const numberedContent = Array.isArray(contentBlocks)
+      ? contentBlocks.map((block, blockIndex) => ({ ...block, blockIndex }))
+      : contentBlocks;
+    const toolCallOffset = Array.isArray(contentBlocks) ? contentBlocks.length : 0;
     this.entries.push({
       message: {
         role: "assistant",
-        content:
-          reasoningBlocks.length > 0
-            ? [
-                ...reasoningBlocks,
-                ...(content.length > 0 ? [{ type: "text" as const, text: content }] : []),
-              ]
-            : content,
-        toolCalls: toolCalls?.map((tc) => ({
+        content: numberedContent,
+        toolCalls: toolCalls?.map((tc, index) => ({
           id: tc.id,
           name: tc.name,
           input: tc.input,
+          ...(Array.isArray(contentBlocks) ? { blockIndex: toolCallOffset + index } : {}),
         })),
         ...(model ? { providerId: model.providerId, modelId: model.modelId } : {}),
         ...(options?.signedReasoningReset ? { signedReasoningReset: true } : {}),

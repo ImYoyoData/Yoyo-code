@@ -7,6 +7,7 @@ import type {
   ModelProviderId,
 } from "@zcode/contracts";
 import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
+import { isBlockIndex } from "@zcode/contracts";
 import { getStatusCode, unwrapRetryError } from "./failure-inspection.js";
 import { hasOpenAiEncryptedReasoning } from "./transform.js";
 
@@ -34,7 +35,9 @@ export function normalizeReasoningHistory(
   targetModel?: { modelId: ModelId; providerId: ModelProviderId },
 ): ModelInputMessage[] {
   const compatibleHistory = removeCrossModelReasoning(messages, targetModel);
-  const withoutOrphans = removeReasoningOnlyAssistants(compatibleHistory);
+  // 有序条目的规则在跨模型过滤之后计算：先按目标模型剔除无效推理，再按到达顺序重排。
+  const orderedHistory = compatibleHistory.map(applyOrderedAssistantRules);
+  const withoutOrphans = removeReasoningOnlyAssistants(orderedHistory);
   const withoutTrailingReasoning = removeTrailingReasoning(withoutOrphans);
   const withoutWhitespaceOnlyAssistants = removeWhitespaceOnlyAssistants(withoutTrailingReasoning);
   const repaired = repairEmptyAssistantContent(withoutWhitespaceOnlyAssistants);
@@ -137,6 +140,119 @@ function isThinkingSignatureRejection(error: unknown): boolean {
   const namesSignatureFailure =
     message.includes("cannot be modified") || message.includes("invalid signature");
   return namesThinkingBlock && namesSignatureFailure;
+}
+
+/**
+ * Anthropic 要求 assistant 轮次里的 tool_use 出现在文本之后。
+ *
+ * 历史里可能因为流式到达顺序而出现「文本 → tool_use → 文本」这类排列，直接回放会让
+ * provider 拒绝。这里按 blockIndex 重建顺序后执行两条规则：
+ * - 规则 a：去掉纯空白文字块（前后都是思考块时保留；过滤后只剩思考块则放弃过滤）
+ * - 规则 b：第一个 tool_use 之后还有非工具块时，把 tool_use 移到末尾；出现
+ *   「思考 → tool_use(s) → 思考」时保持原顺序（移动 tool_use 不影响思考签名）
+ *
+ * 逐块 fold 而不是整批各执行一次：最后出现的思考块会把前面本该后移的工具留在原位，
+ * 末尾空白也会因为后面补上的思考块而保留。
+ */
+function applyOrderedAssistantRules(message: ModelInputMessage): ModelInputMessage {
+  if (message.role !== "assistant" || !Array.isArray(message.content)) return message;
+  const items = orderedAssistantItems(message);
+  if (!items) return message;
+  const next = foldOrderedItems(items);
+  return next.length === items.length && next.every((item, index) => item === items[index])
+    ? message
+    : withOrderedItems(message, next);
+}
+
+type OrderedAssistantItem =
+  | { kind: "content"; block: ModelMessageContentBlock; blockIndex: number }
+  | { kind: "tool"; call: NonNullable<ModelInputMessage["toolCalls"]>[number]; blockIndex: number };
+
+function orderedAssistantItems(message: ModelInputMessage): OrderedAssistantItem[] | undefined {
+  const content = Array.isArray(message.content) ? message.content : [];
+  const items: OrderedAssistantItem[] = [];
+  for (const block of content) {
+    const blockIndex = "blockIndex" in block ? block.blockIndex : undefined;
+    if (!isBlockIndex(blockIndex)) return undefined;
+    items.push({ kind: "content", block, blockIndex });
+  }
+  for (const call of message.toolCalls ?? []) {
+    if (!isBlockIndex(call.blockIndex)) return undefined;
+    items.push({ kind: "tool", call, blockIndex: call.blockIndex });
+  }
+  return items.sort((left, right) => left.blockIndex - right.blockIndex);
+}
+
+function foldOrderedItems(items: OrderedAssistantItem[]): OrderedAssistantItem[] {
+  let result: OrderedAssistantItem[] = [];
+  for (const item of items) {
+    result = result.length === 0 ? [item] : moveToolUsesToEnd(filterWhitespaceText([...result, item]));
+  }
+  return result;
+}
+
+function filterWhitespaceText(items: OrderedAssistantItem[]): OrderedAssistantItem[] {
+  const filtered = items.filter((item, index) => {
+    if (item.kind !== "content" || item.block.type !== "text") return true;
+    if (item.block.text.length === 0 || item.block.text.trim() !== "") return true;
+    return isReasoningItem(items[index - 1]) && isReasoningItem(items[index + 1]);
+  });
+  return filtered.some((item) => !isReasoningItem(item)) ? filtered : items;
+}
+
+function moveToolUsesToEnd(items: OrderedAssistantItem[]): OrderedAssistantItem[] {
+  let seenTool = false;
+  let nonToolAfterTool = false;
+  let previousContentIsReasoning = false;
+  let toolSincePreviousContent = false;
+  for (const item of items) {
+    if (item.kind === "tool") {
+      seenTool = true;
+      toolSincePreviousContent = true;
+      continue;
+    }
+    if (seenTool) nonToolAfterTool = true;
+    const reasoning = isReasoningItem(item);
+    if (reasoning && previousContentIsReasoning && toolSincePreviousContent) return items;
+    previousContentIsReasoning = reasoning;
+    toolSincePreviousContent = false;
+  }
+  if (!nonToolAfterTool) return items;
+  return [
+    ...items.filter((item) => item.kind !== "tool"),
+    ...items.filter((item) => item.kind === "tool"),
+  ];
+}
+
+/** 按新顺序重新编号，请求投影据此产出同样的顺序。只改请求副本，不改 canonical history。 */
+function withOrderedItems(
+  message: ModelInputMessage,
+  items: OrderedAssistantItem[],
+): ModelInputMessage {
+  const content: ModelMessageContentBlock[] = [];
+  const toolCalls: NonNullable<ModelInputMessage["toolCalls"]> = [];
+  items.forEach((item, blockIndex) => {
+    if (item.kind === "content") content.push({ ...item.block, blockIndex } as ModelMessageContentBlock);
+    else toolCalls.push({ ...item.call, blockIndex });
+  });
+  return {
+    ...message,
+    content,
+    ...(message.toolCalls ? { toolCalls } : {}),
+  };
+}
+
+function isReasoningItem(item: OrderedAssistantItem | undefined): boolean {
+  return item?.kind === "content" && item.block.type === "reasoning";
+}
+
+/** 有序规则补齐占位块时要用的下一个序号。 */
+function maxBlockIndex(message: ModelInputMessage): number {
+  const contentIndices = Array.isArray(message.content)
+    ? message.content.map((block) => ("blockIndex" in block ? (block.blockIndex ?? -1) : -1))
+    : [];
+  const callIndices = (message.toolCalls ?? []).map((call) => call.blockIndex ?? -1);
+  return Math.max(-1, ...contentIndices, ...callIndices);
 }
 
 function removeCrossModelReasoning(

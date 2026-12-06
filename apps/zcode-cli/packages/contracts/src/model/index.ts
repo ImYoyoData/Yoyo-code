@@ -331,6 +331,8 @@ export interface ModelToolCall {
   name: string;
   input: unknown;
   providerExecuted?: boolean;
+  /** 本次模型响应内的块到达序号，与 text/reasoning 块共用序号空间；旧数据可缺失。 */
+  blockIndex?: number;
 }
 
 export type AttachmentKind = "local_file" | "resource" | "inline";
@@ -349,12 +351,16 @@ export interface AttachmentRef {
 export interface ModelTextContentBlock {
   type: "text";
   text: string;
+  /** assistant 块到达序号，只用于请求投影排序，不进入 provider 请求。 */
+  blockIndex?: number;
 }
 
 export interface ModelReasoningContentBlock {
   type: "reasoning";
   text: string;
   providerOptions?: Record<string, unknown>;
+  /** assistant 块到达序号，只用于请求投影排序，不进入 provider 请求。 */
+  blockIndex?: number;
 }
 
 export interface ModelImageContentBlock {
@@ -424,6 +430,28 @@ export interface ModelInputMessage {
    * 一次零延迟重试；而块放回后，它缺席期间生成的 thinking 也会失效。
    */
   signedReasoningReset?: boolean;
+}
+
+/**
+ * blockIndex 是否合法（非负整数）。
+ *
+ * 库、runtime、请求投影判定「有序」都用它，三层结论才一致：一处放宽就会让另一处
+ * 按不同顺序发请求，同一段历史在 live 与冷恢复后投影出不同的字节。
+ */
+export function isBlockIndex(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0;
+}
+
+/**
+ * 每项序号都合法时按序号稳定排序；有任何一项缺失或非法时返回 undefined，
+ * 由调用方决定退回哪种顺序（不能默认排序，否则旧数据会被静默重排）。
+ */
+export function sortByCompleteIndex<T>(
+  items: readonly T[],
+  indexOf: (item: T) => unknown,
+): T[] | undefined {
+  if (!items.every((item) => isBlockIndex(indexOf(item)))) return undefined;
+  return [...items].sort((left, right) => (indexOf(left) as number) - (indexOf(right) as number));
 }
 
 export function modelMessageContentToText(content: ModelMessageContent): string {
