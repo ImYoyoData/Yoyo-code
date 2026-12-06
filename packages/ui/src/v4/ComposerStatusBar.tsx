@@ -42,6 +42,7 @@ import { GitActionMenu } from "@/GitActionMenu.js";
 import { GitBranchSwitcher } from "@/GitBranchSwitcher.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { GitStatusRepositoryContext } from "@/hooks/useGitRepository.js";
+import { canShowStopControl } from "@/v4/stoppableWork.js";
 import {
   buildConversationStatusPanelModel,
   type ConversationStatusPanelModel,
@@ -447,13 +448,16 @@ function ComposerStatusBarImpl({
                     <ArrowRightIcon className="size-3.5" />
                   </Button>
                 ) : null}
-                {onCancelBackgroundWork && work.cancellable !== false ? (
+                {canShowStopControl(
+                  { controlWorkId: work.workId, cancellable: work.cancellable },
+                  Boolean(onCancelBackgroundWork),
+                ) ? (
                   <Button
                     size="sm"
                     variant="ghost"
                     className="size-7 shrink-0 p-0 text-destructive"
                     aria-label={intl.formatMessage({ id: "chat.statusPanel.cancel" })}
-                    onClick={() => onCancelBackgroundWork(work.workId)}
+                    onClick={() => onCancelBackgroundWork!(work.workId)}
                   >
                     <CircleStopIcon className="size-3.5" />
                   </Button>
@@ -487,13 +491,16 @@ function ComposerStatusBarImpl({
                       <ArrowRightIcon className="size-3.5" />
                     </Button>
                   ) : null}
-                  {onCancelBackgroundWork && run.workId && run.cancellable !== false ? (
+                  {canShowStopControl(
+                    { controlWorkId: run.workId, cancellable: run.cancellable },
+                    Boolean(onCancelBackgroundWork),
+                  ) ? (
                     <Button
                       size="sm"
                       variant="ghost"
                       className="size-7 shrink-0 p-0 text-destructive"
                       aria-label={intl.formatMessage({ id: "chat.statusPanel.cancel" })}
-                      onClick={() => onCancelBackgroundWork(run.workId!)}
+                      onClick={() => onCancelBackgroundWork!(run.workId!)}
                     >
                       <CircleStopIcon className="size-3.5" />
                     </Button>
@@ -529,6 +536,20 @@ function ComposerStatusBarImpl({
                     onClick={closeOnNavigate(() => onOpenSubagentSession(agent))}
                   >
                     <ArrowRightIcon className="size-3.5" />
+                  </Button>
+                ) : null}
+                {canShowStopControl(
+                  { controlWorkId: agent.controlWorkId, cancellable: agent.cancellable },
+                  Boolean(onCancelBackgroundWork),
+                ) ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="size-7 shrink-0 p-0 text-destructive"
+                    aria-label={intl.formatMessage({ id: "chat.statusPanel.cancel" })}
+                    onClick={() => onCancelBackgroundWork!(agent.controlWorkId!)}
+                  >
+                    <CircleStopIcon className="size-3.5" />
                   </Button>
                 ) : null}
               </div>
