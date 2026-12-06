@@ -143,6 +143,11 @@ export async function hydrateMessageHistoryFromSession(input: {
         ? { modelId: message.info.modelId, providerId: message.info.providerId }
         : undefined,
       message.info.tokens,
+      // 冷恢复必须保留签名修复标记：丢了它，重启后的请求又会把被判失效的签名块发出去，
+      // 于是每一轮先 400 再本地修一次。
+      message.info.metadata?.signedReasoningReset === true
+        ? { signedReasoningReset: true }
+        : undefined,
     );
     appliedMessageCount++;
 

@@ -36,7 +36,27 @@ export function normalizeReasoningHistory(
   const withoutOrphans = removeReasoningOnlyAssistants(compatibleHistory);
   const withoutTrailingReasoning = removeTrailingReasoning(withoutOrphans);
   const withoutWhitespaceOnlyAssistants = removeWhitespaceOnlyAssistants(withoutTrailingReasoning);
-  return repairEmptyAssistantContent(withoutWhitespaceOnlyAssistants);
+  const repaired = repairEmptyAssistantContent(withoutWhitespaceOnlyAssistants);
+  // 标记前的历史按「修复那次的同一规则」清理，让前缀与修复那次发出的请求逐字节一致。
+  // 放在结构 passes 之后，与修复重试的顺序相同。
+  return removeReasoningBeforeRepairMarker(repaired);
+}
+
+/**
+ * 签名修复成功后，被拒的已签名 reasoning 仍留在历史里；不清理的话下个请求会再发一遍、
+ * 再被拒一次，于是每一轮都先付一次 400 加一次零延迟重试。这里把最后一个
+ * `signedReasoningReset` 标记之前的消息按修复时的规则重新过滤，标记及其之后保持原样。
+ */
+function removeReasoningBeforeRepairMarker(
+  messages: ModelInputMessage[],
+): ModelInputMessage[] {
+  const markerIndex = messages.findLastIndex(
+    (message) => message.role === "assistant" && message.signedReasoningReset === true,
+  );
+  if (markerIndex <= 0) return messages;
+  const before = messages.slice(0, markerIndex);
+  const repaired = removeRejectedReasoning(before);
+  return repaired === before ? messages : [...repaired, ...messages.slice(markerIndex)];
 }
 
 function removeRejectedReasoning(messages: ModelInputMessage[]): ModelInputMessage[] {

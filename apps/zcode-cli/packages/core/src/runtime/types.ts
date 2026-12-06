@@ -853,6 +853,8 @@ export interface RuntimeModelTextResult {
   text: string;
   toolCalls?: ModelToolCall[];
   usage: ModelUsage;
+  /** 结果来自签名修复后的重试，提交 assistant 时要记 signedReasoningReset。 */
+  signedReasoningReset?: boolean;
 }
 
 export type ParsedRewindCommand =
