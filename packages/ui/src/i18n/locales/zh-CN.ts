@@ -6273,6 +6273,7 @@ const zhCN: Record<string, string> = {
   "imageEditor.unsavedTitle": "圈画还没添加到聊天",
   "preview.image.actions": "图片操作",
   "preview.image.annotate": "圈画",
+  "preview.image.copyFailed": "复制图片失败，请检查剪贴板权限后重试。",
   "preview.image.copied": "图片已复制",
   "preview.image.copy": "复制图片",
   "preview.image.resetZoom": "重置缩放",

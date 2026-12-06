@@ -6572,6 +6572,7 @@ const enUS: Record<string, string> = {
   "imageEditor.unsavedTitle": "Your drawing has not been added",
   "preview.image.actions": "Image actions",
   "preview.image.annotate": "Draw",
+  "preview.image.copyFailed": "Could not copy image. Check clipboard access and try again.",
   "preview.image.copied": "Image copied",
   "preview.image.copy": "Copy image",
   "preview.image.resetZoom": "Reset zoom",
