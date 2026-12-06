@@ -967,6 +967,7 @@ function V4ComposerModelControlsImpl({
   // 合并入口：模型选择与思考档位共用一个 Popover；档位滑杆仍走同一 onSelectThought owner。
   const composerOptions = useMemo<ComposerModelOptions>(
     () => ({
+      providerLabel: intl.formatMessage({ id: "chat.toolbar.combined.provider" }),
       modelsLabel: intl.formatMessage({ id: "chat.toolbar.combined.models" }),
       effortLabel: intl.formatMessage({ id: "chat.toolbar.combined.effort" }),
       effortShortcutLabel: thoughtShortcutLabel,

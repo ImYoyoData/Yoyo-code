@@ -10,6 +10,7 @@ import {
   isGlmHighspeedModel,
 } from "@/chat-input-toolbar/composerThoughtDisplay.js";
 import { ComposerEffortHeading } from "@/chat-input-toolbar/ComposerEffortHeading.js";
+import { ComposerProviderMenu } from "@/chat-input-toolbar/ComposerProviderMenu.js";
 import "@/chat-input-toolbar/composer-thought-slider.css";
 
 // 固定种子避免重渲染重新随机，让最高档气泡错峰流动而不影响模型选择状态。
@@ -35,6 +36,8 @@ const HIGHSPEED_BUBBLES = Array.from({ length: 32 }, (_, index) => ({
 }));
 
 export interface ComposerModelOptions {
+  /** 供应商分区标题文案（如「供应商」）；窄屏下作为返回按钮所在的列表标题。 */
+  providerLabel: string;
   modelsLabel: string;
   effortLabel: string;
   effortShortcutLabel?: string;
@@ -93,6 +96,7 @@ export function ComposerModelMenu({
   renderConnection,
   providerFooter,
   isItemLocked,
+  onSelectModel,
 }: {
   groups: readonly ModelSelectGroup[];
   normalizedValue: string;
@@ -101,13 +105,20 @@ export function ComposerModelMenu({
   renderConnection: (group: ModelSelectGroup) => ReactNode;
   providerFooter?: ReactNode;
   isItemLocked: (value: string) => boolean;
+  onSelectModel: (value: string) => void;
 }) {
   const { intl } = useZCodeIntl();
-  // 分组只按当前选中值定位；选择由 Composer owner 回传，面板不缓存模型状态。
+  // 无可用模型的分组仍需可浏览：显式浏览后即使未选中该供应商也能看它的目录。
+  const [browse, setBrowse] = useState<{ key: string; selection: string } | null>(null);
   const selected =
     groups.find((group) => group.items.some((item) => item.value === normalizedValue)) ??
     groups[0];
-  const group = selected ?? groups[0];
+  const group =
+    (browse?.selection === normalizedValue
+      ? groups.find((item) => item.key === browse.key)
+      : undefined) ??
+    selected ??
+    groups[0];
   const [search, setSearch] = useState({ groupKey: group?.key, query: "" });
   if (search.groupKey !== group?.key) setSearch({ groupKey: group?.key, query: "" });
   const query = search.groupKey === group?.key ? search.query : "";
@@ -146,6 +157,22 @@ export function ComposerModelMenu({
   };
   return (
     <>
+      <ComposerProviderMenu
+        groups={groups}
+        separatorBeforeKey={groups.find((candidate) => !candidate.directItems)?.key}
+        group={group}
+        label={options.providerLabel}
+        onSelect={(candidate) => {
+          setSearch({ groupKey: candidate.key, query: "" });
+          setBrowse({ key: candidate.key, selection: normalizedValue });
+          // 复用唯一选择链路：供应商页只负责导航，不缓存模型状态。
+          const model =
+            candidate.items.find(
+              (item) => item.value === normalizedValue && !isItemLocked(item.value),
+            ) ?? candidate.items.find((item) => !isItemLocked(item.value));
+          if (model && model.value !== normalizedValue) onSelectModel(model.value);
+        }}
+      >
       <div role="separator" className="-mx-1 my-1 h-px shrink-0 bg-border/50" />
       {/* 搜索栏重复的右内边距会比模型行多缩进 8px；右侧直接复用面板内边距。 */}
       <div className="flex items-center gap-2 py-1 pl-2">
@@ -374,6 +401,7 @@ export function ComposerModelMenu({
           )}
         </>
       ) : null}
+      </ComposerProviderMenu>
     </>
   );
 }

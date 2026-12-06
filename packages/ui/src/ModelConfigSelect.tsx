@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu.js";
 import * as RovingFocusGroup from "@radix-ui/react-roving-focus";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select.js";
+import type { ProviderConfigObject } from "@zcode/provider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.js";
 import { AlertCircle, CheckIcon, ChevronDownIcon, LoaderIcon, PackageIcon } from "lucide-react";
 import {
@@ -36,6 +37,7 @@ import {
   isGlmHighspeedModel,
   type ComposerModelOptions,
 } from "@/chat-input-toolbar/ComposerModelMenu.js";
+import { ComposerTriggerTransition } from "@/chat-input-toolbar/ComposerTriggerTransition.js";
 import {
   Tooltip,
   TooltipContent,
@@ -78,6 +80,8 @@ export interface ModelSelectGroup {
   key: string;
   label: string;
   labelBadge?: string;
+  /** 供应商图标；合并面板的供应商行与子菜单标题复用它，缺省用通用模型图标。 */
+  logo?: ProviderConfigObject["logo"];
   directItems?: boolean;
   selectedOptionKey?: string;
   connectionOptions?: ModelSelectConnectionOption[];
@@ -548,9 +552,48 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
     modelGroups.flatMap((group) => group.items).find((item) => item.value === normalizedValue)
       ?.name ?? "",
   );
+  const hasSelectedModel = Boolean(normalizedValue);
+  // 展开期间把触发器收成「选择模型」，避免短模型名或图标态把文案截断。
+  const showSelectionLabel = Boolean(composerOptions && open && hasSelectedModel);
   // 搜索与滑杆是独立表单控件；Dropdown 的悬停焦点和 typeahead 会打断输入，合并入口改用 Popover。
   const PickerRoot = composerOptions ? Popover : DropdownMenu;
   const PickerTrigger = composerOptions ? PopoverTrigger : DropdownMenuTrigger;
+
+  const triggerContents = showSelectionLabel ? (
+    <span className="min-w-0 flex-1 truncate text-center text-foreground-subtle">
+      {composerOptions!.selectModelLabel}
+    </span>
+  ) : (
+    <>
+      <PackageIcon
+        className={cn("pointer-events-none size-4 shrink-0 text-current", triggerIconClassName)}
+        aria-hidden="true"
+      />
+      <span className={triggerLabelClassName} title={currentTriggerTitle}>
+        <RollingToolbarLabel
+          label={currentTriggerLabel}
+          prefix={pending ? undefined : triggerLabelPrefix}
+          prefixClassName={triggerLabelPrefixClassName}
+          value={pending ? undefined : triggerLabelValue}
+        />
+      </span>
+      {composerOptions && hasSelectedModel ? (
+        <ComposerThoughtIndicator options={composerOptions} highspeed={highspeed} />
+      ) : null}
+      {triggerBadge}
+      {pending ? (
+        <LoaderIcon className="pointer-events-none size-3.5 animate-spin text-foreground" />
+      ) : null}
+      {!pending && (
+        <ChevronDownIcon
+          className={cn(
+            "pointer-events-none size-3.5 text-foreground-subtle",
+            indicatorClassName,
+          )}
+        />
+      )}
+    </>
+  );
 
   const modelTrigger = (
     <PickerTrigger asChild>
@@ -569,32 +612,12 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
           triggerClassName,
         )}
       >
-        <PackageIcon
-          className={cn("pointer-events-none size-4 shrink-0 text-current", triggerIconClassName)}
-          aria-hidden="true"
-        />
-        <span className={triggerLabelClassName} title={currentTriggerTitle}>
-          <RollingToolbarLabel
-            label={currentTriggerLabel}
-            prefix={pending ? undefined : triggerLabelPrefix}
-            prefixClassName={triggerLabelPrefixClassName}
-            value={pending ? undefined : triggerLabelValue}
-          />
-        </span>
-        {triggerBadge}
-        {composerOptions && hasSelectableModel ? (
-          <ComposerThoughtIndicator options={composerOptions} highspeed={highspeed} />
-        ) : null}
-        {pending ? (
-          <LoaderIcon className="pointer-events-none size-3.5 animate-spin text-foreground" />
-        ) : null}
-        {!pending && (
-          <ChevronDownIcon
-            className={cn(
-              "pointer-events-none size-3.5 text-foreground-subtle",
-              indicatorClassName,
-            )}
-          />
+        {composerOptions ? (
+          <ComposerTriggerTransition open={showSelectionLabel}>
+            {triggerContents}
+          </ComposerTriggerTransition>
+        ) : (
+          triggerContents
         )}
       </Button>
     </PickerTrigger>
@@ -630,6 +653,7 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
               normalizedValue={normalizedValue}
               options={composerOptions}
               isItemLocked={isItemLocked}
+              onSelectModel={handleModelValueChange}
               renderItems={renderModelItems}
               renderConnection={renderProviderConnectionHeader}
               providerFooter={
