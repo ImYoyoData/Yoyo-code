@@ -1,5 +1,5 @@
 import { RollingToolbarLabel } from "@/chat-input-toolbar/RollingToolbarLabel.js";
-import { Kbd } from "@/components/ui/kbd.js";
+import { ControlShortcutBadge } from "@/ControlShortcutBadge.js";
 
 export function ComposerEffortHeading({
   label,
@@ -18,9 +18,9 @@ export function ComposerEffortHeading({
       </span>
       {/* 与工具栏 Tooltip 复用同一键帽，避免裸文字快捷键。 */}
       {shortcut ? (
-        <Kbd className="ml-auto" data-testid="composer-effort-shortcut">
+        <ControlShortcutBadge className="ml-auto" data-testid="composer-effort-shortcut">
           {shortcut}
-        </Kbd>
+        </ControlShortcutBadge>
       ) : null}
     </div>
   );
