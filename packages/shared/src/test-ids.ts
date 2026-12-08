@@ -131,6 +131,8 @@ export const TID_BROWSER_LOAD_ERROR = "browser-load-error";
 export const TID_BROWSER_LOAD_ERROR_CERT_HINT = "browser-load-error-cert-hint";
 /** 预览面板容器 */
 export const TID_PREVIEW_PANE = "preview-pane";
+/** 附件预览侧栏内容（docs/ui/attachment-preview-side-pane-spec.md） */
+export const TID_ATTACHMENT_PREVIEW_PANE = "attachment-preview-pane";
 /** 预览面板关闭按钮 */
 export const TID_PREVIEW_CLOSE_BUTTON = "preview-close-button";
 /** 预览面板上一段按钮 */

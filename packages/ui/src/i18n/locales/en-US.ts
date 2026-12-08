@@ -78,7 +78,8 @@ const enUS: Record<string, string> = {
   "occupationOnboarding.migration": "Migrate conversations",
   "occupationOnboarding.migrationDescription": "Migrate conversation history from Claude Code",
   "occupationOnboarding.memory": "Enable Workspace Memory",
-  "occupationOnboarding.memoryDescription": "Let Yoyo Code remember your preferences and work context.",
+  "occupationOnboarding.memoryDescription":
+    "Let Yoyo Code remember your preferences and work context.",
   "occupationOnboarding.suggestions": "Enable proactive task suggestions",
   "occupationOnboarding.suggestionsDescription":
     "Show suggestions in new conversations. Click to fill the composer.",
@@ -678,6 +679,8 @@ const enUS: Record<string, string> = {
   "sidePane.restoreSize": "Restore panel width",
   "sidePane.addTab": "Add tab",
   "sidePane.openTab": "Open tab",
+  "sidePane.newTab": "New tab",
+  "sidePane.attachmentPreview": "Attachment preview",
   "sidePane.subagent": "Subagent",
   "sidePane.subagentDirectory": "Subagents",
   "sidePane.selectionChat": "Side conversation",
@@ -726,6 +729,27 @@ const enUS: Record<string, string> = {
   "sidePane.openTabDescription": "Choose a tab to open in the side pane.",
   "sidePane.openFile": "Open file",
   "sidePane.openFileDescription": "Open a file from the current workspace in the side panel.",
+  "newTab.open": "Open",
+  "newTab.openAction": "Open",
+  "newTab.recent": "Recently opened",
+  "newTab.remove": "Remove",
+  "newTab.showMore": "Show more",
+  "newTab.showLess": "Show less",
+  "newTab.searchPlaceholder": "Search files or enter a URL…",
+  "newTab.filesPlaceholder": "Search files…",
+  "newTab.openWebsite": "Open website",
+  "newTab.results": "Search results",
+  "newTab.loading": "Searching…",
+  "newTab.searchError": "Search failed. Try again.",
+  "newTab.retry": "Retry",
+  "newTab.noResults": "No results found.",
+  "newTab.noRecent": "Type to start searching.",
+  "newTab.unavailable": "The built-in browser is not available in this environment.",
+  "newTab.tools.browserDescription": "Open a web page in the side pane",
+  "newTab.tools.terminalDescription": "Run a terminal in this workspace",
+  "newTab.tools.reviewDescription": "Review workspace changes",
+  "newTab.tools.selectionChatDescription": "Continue chatting about the selection",
+  "newTab.tools.developerToolsDescription": "Inspect debug requests and status",
   "sidePane.openFilePlaceholder": "Search files in the current workspace...",
   "sidePane.openFileLoading": "Loading files...",
   "sidePane.openFileEmpty": "No files found.",
@@ -1577,7 +1601,8 @@ const enUS: Record<string, string> = {
   "taskList.clearSessionHistoryDescription":
     "Chat records of “{taskTitle}” will no longer be shown, but the data and the model context are kept: the model still remembers them in the next turns. The task, its title, pin and archive state are unaffected, and hidden records cannot be shown again.",
   "taskList.clearSessionHistoryDone": "Chat history cleared (model context kept)",
-  "taskList.clearSessionHistoryBusy": "The session is running or waiting for a reply. Stop it first.",
+  "taskList.clearSessionHistoryBusy":
+    "The session is running or waiting for a reply. Stop it first.",
   "taskList.clearSessionHistoryUnavailable":
     "This workspace is not connected, so the chat history cannot be cleared right now.",
   "taskList.clearSessionHistoryFailed": "Could not clear the chat history",
@@ -3279,7 +3304,8 @@ const enUS: Record<string, string> = {
   "sidebar.usage.plan.toolCalls": "Tool calls",
   "sidebar.usage.plan.mcp": "Yoyo Code MCP",
   "sidebar.usage.plan.zcodeMcp": "Yoyo Code MCP",
-  "sidebar.usage.plan.zcodeMcpDescription": "Daily aggregate quota for Yoyo Code built-in plugin MCPs",
+  "sidebar.usage.plan.zcodeMcpDescription":
+    "Daily aggregate quota for Yoyo Code built-in plugin MCPs",
   "chat.planUsage.title": "Plan usage",
   "chat.planUsage.titleWithPlan": "{plan} Plan usage",
   "chat.planUsage.providerFallback": "Current provider",
@@ -4371,8 +4397,7 @@ const enUS: Record<string, string> = {
   "chat.queue.sendGuide": "Guide",
   "chat.queue.sendGuide.description":
     "Guide this message into the current run; it takes effect at the next tool call",
-  "chat.queue.sendNow.description":
-    "Stop the current response and send this queued message now.",
+  "chat.queue.sendNow.description": "Stop the current response and send this queued message now.",
   "chat.queue.sendGuideFailed": "Guide send failed: {reason}",
   "chat.queue.sendGuideQueued":
     "This turn cannot accept a guide right now. The message stays queued; retry later or use Send now.",
@@ -5389,6 +5414,10 @@ const enUS: Record<string, string> = {
   "chat.attachments.preview.open": "Open image preview",
   "chat.attachments.preview.openVideo": "Open video preview",
   "chat.attachments.preview.openPdf": "Open PDF preview",
+  "chat.attachments.preview.openText": "Open text preview",
+  "chat.attachments.preview.openFile": "Open file preview",
+  "chat.attachments.preview.attachmentUnavailable":
+    "The attachment is no longer available to preview.",
   "chat.attachments.preview.title": "Image preview",
   "chat.attachments.preview.pdfLoading": "Loading PDF preview…",
   "chat.attachments.preview.pdfUnavailable": "This PDF is no longer available to preview.",

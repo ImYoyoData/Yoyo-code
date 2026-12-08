@@ -17,6 +17,8 @@ import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortabl
 import type { BrowserViewScreenshotSurfacePreparePayload, GitChangeSourceId } from "@zcode/shared";
 import { PreviewPane } from "@/PreviewPane.js";
 import { SidePaneTerminalPane } from "@/SidePaneTerminalPane.js";
+import { AttachmentPreviewSidePane } from "@/attachment-preview/index.js";
+import { NewTabLauncher } from "@/new-tab-launcher/index.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
 import { WorkspaceSidePaneToggleButton } from "@/WorkspaceSidePaneToggleButton.js";
 import { DesktopWindowControls } from "@/DesktopWindowControls.js";
@@ -31,6 +33,7 @@ import { ModelTrajectoryPane } from "@/ModelTrajectoryPane.js";
 import { DeveloperToolsPane } from "@/DeveloperToolsPane.js";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
+import { toast } from "@/components/ui/toast.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -92,6 +95,7 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import {
   BugIcon,
   FileDiffIcon,
+  FileIcon,
   GlobeIcon,
   MessageSquareTextIcon,
   PlusIcon,
@@ -108,6 +112,7 @@ type TabsScrollMaskEdges = {
 type OpenTabLauncherItem = {
   id: OpenTabLauncherItemId;
   label: string;
+  description: string;
   icon: LucideIcon;
   onOpen: () => void;
 };
@@ -316,6 +321,7 @@ export function AnimatedSidePanePanel({
   onOpenTerminalTab,
   onOpenReviewTab,
   onOpenSelectionSideConversation,
+  onOpenNewTab,
   onRevealGitFileInTree,
   onOpenBrowserUrl,
   onOpenCodeViewer,
@@ -381,6 +387,7 @@ export function AnimatedSidePanePanel({
   onOpenTerminalTab: () => void;
   onOpenReviewTab: () => void;
   onOpenSelectionSideConversation: () => void;
+  onOpenNewTab: () => void;
   onRevealGitFileInTree?: (path: string) => void;
   onOpenBrowserUrl: (url: string) => void;
   onOpenCodeViewer: (source: CodeViewerSource) => void;
@@ -696,6 +703,10 @@ export function AnimatedSidePanePanel({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem data-side-pane-add-item="new-tab" onSelect={onOpenNewTab}>
+          <FileIcon className="size-4" />
+          <span>{intl.formatMessage({ id: "sidePane.newTab" })}</span>
+        </DropdownMenuItem>
         {canOpenSelectionSideConversation ? (
           <DropdownMenuItem
             data-side-pane-add-item="selection-side-conversation"
@@ -764,30 +775,35 @@ export function AnimatedSidePanePanel({
     "selection-side-conversation": {
       id: "selection-side-conversation",
       label: intl.formatMessage({ id: "sidePane.selectionChat" }),
+      description: intl.formatMessage({ id: "newTab.tools.selectionChatDescription" }),
       icon: MessageSquareTextIcon,
       onOpen: onOpenSelectionSideConversation,
     },
     review: {
       id: "review",
       label: intl.formatMessage({ id: "sidePane.review" }),
+      description: intl.formatMessage({ id: "newTab.tools.reviewDescription" }),
       icon: FileDiffIcon,
       onOpen: onOpenReviewTab,
     },
     terminal: {
       id: "terminal",
       label: intl.formatMessage({ id: "terminal.title" }),
+      description: intl.formatMessage({ id: "newTab.tools.terminalDescription" }),
       icon: SquareTerminalIcon,
       onOpen: onOpenTerminalTab,
     },
     browser: {
       id: "browser",
       label: intl.formatMessage({ id: "browser.title" }),
+      description: intl.formatMessage({ id: "newTab.tools.browserDescription" }),
       icon: GlobeIcon,
       onOpen: onOpenBrowserTab,
     },
     "developer-tools": {
       id: "developer-tools",
       label: intl.formatMessage({ id: "developerTools.title" }),
+      description: intl.formatMessage({ id: "newTab.tools.developerToolsDescription" }),
       icon: BugIcon,
       onOpen: onOpenDeveloperTools,
     },
@@ -799,7 +815,16 @@ export function AnimatedSidePanePanel({
     supportsEmbeddedBrowser,
   })
     .filter((itemId) => !isOfficeMode || (itemId !== "terminal" && itemId !== "review"))
-    .map((itemId) => openTabLauncherItemById[itemId]);
+    .map((itemId) => {
+      const item = openTabLauncherItemById[itemId];
+      if (itemId === "browser" && !supportsEmbeddedBrowser) {
+        return {
+          ...item,
+          onOpen: () => toast(intl.formatMessage({ id: "newTab.unavailable" })),
+        };
+      }
+      return item;
+    });
   const closeSidePaneButton =
     isVisible && onCloseSidePane ? (
       <div className="flex shrink-0 items-center gap-0.5 [app-region:no-drag]">
@@ -811,8 +836,26 @@ export function AnimatedSidePanePanel({
         {showWindowControls ? <DesktopWindowControls /> : null}
       </div>
     ) : null;
+  const newTabLauncher = (
+    <NewTabLauncher
+      key={JSON.stringify([workspaceKey, workspaceRemoteSessionId, sidePaneOwnerId])}
+      tools={openTabLauncherItems}
+      workspacePath={workspaceAbsPath}
+      workspaceIdentity={workspaceIdentity}
+      workspaceKey={workspaceKey}
+      remoteSessionId={workspaceRemoteSessionId}
+      ownerTaskId={sidePaneOwnerId}
+      supportsBrowser={Boolean(supportsEmbeddedBrowser)}
+      onOpenBrowserUrl={onOpenBrowserUrl}
+      onOpenFile={(path) => {
+        const label = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+        if (onOpenFileLink) onOpenFileLink({ path, label });
+        else onOpenCodeViewer({ type: "file", path, title: label });
+      }}
+    />
+  );
   const openTabLauncher = (
-    <div className="side-pane-open-tab-shell flex h-full min-h-0 flex-col bg-background">
+    <div className="side-pane-open-tab-shell @container/launcher flex h-full min-h-0 flex-col bg-background">
       {
         <div
           className={cn(
@@ -824,36 +867,8 @@ export function AnimatedSidePanePanel({
           {closeSidePaneButton}
         </div>
       }
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5 py-10">
-        <div className="side-pane-open-tab-content flex w-full max-w-[20rem] flex-col gap-5">
-          <div className="flex flex-col gap-2 text-center">
-            <h2 className="text-xl font-semibold leading-7 text-foreground">
-              {intl.formatMessage({ id: "sidePane.openTab" })}
-            </h2>
-            <p className="text-ui-base leading-5 text-foreground-subtle">
-              {intl.formatMessage({ id: "sidePane.openTabDescription" })}
-            </p>
-          </div>
-          <div className="side-pane-open-tab-list flex w-full flex-col gap-2">
-            {openTabLauncherItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-side-pane-open-tab-item={item.id}
-                  className="side-pane-open-tab-button flex h-12 min-w-0 items-center gap-3 rounded-xl bg-surface px-3 text-ui-base font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={item.onOpen}
-                >
-                  <Icon className="size-4 text-foreground-subtle" />
-                  <span className="side-pane-open-tab-button-label min-w-0 flex-1 truncate text-left">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">{newTabLauncher}</div>
       </div>
     </div>
   );
@@ -899,6 +914,8 @@ export function AnimatedSidePanePanel({
         workflowActorTitle: intl.formatMessage({ id: "sidePane.workflowActor" }),
         workflowScriptTitle: intl.formatMessage({ id: "sidePane.workflowScript" }),
         workflowArtifactTitle: intl.formatMessage({ id: "sidePane.workflowArtifact" }),
+        newTabTitle: intl.formatMessage({ id: "sidePane.newTab" }),
+        attachmentPreviewTitle: intl.formatMessage({ id: "sidePane.attachmentPreview" }),
       }}
       onActivateTab={onActivateTab}
       onCloseTab={onCloseTab}
@@ -1098,7 +1115,25 @@ export function AnimatedSidePanePanel({
                         forceMount
                         className="relative z-10 h-full min-h-0 bg-background data-[state=inactive]:hidden"
                       >
-                        {tab.type === "bash-output" ? (
+                        {tab.type === "new-tab" ? (
+                          <div className="@container/launcher h-full min-h-0 overflow-y-auto px-7 py-6">
+                            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+                              {newTabLauncher}
+                            </div>
+                          </div>
+                        ) : tab.type === "attachment-preview" ? (
+                          <AttachmentPreviewSidePane
+                            tab={tab}
+                            renderHeavyContent={shouldRenderPreviewPaneHeavyContent({
+                              isActiveTab: tab.id === visibleActiveTabId,
+                              isMediaPreview: tab.mediaType.startsWith("video/"),
+                              isResizeSettling: isWindowResizeSettling,
+                              isSidePaneVisible: isVisible,
+                              visibleInlineSizePx: sidePaneVisibleInlineSizePx,
+                            })}
+                            onOpenBrowserUrl={onOpenBrowserUrl}
+                          />
+                        ) : tab.type === "bash-output" ? (
                           <BackgroundBashOutputSidePane
                             tab={tab}
                             visible={isVisible && tab.id === visibleActiveTabId}

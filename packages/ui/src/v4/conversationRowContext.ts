@@ -13,6 +13,7 @@ import type { Theme } from "@/useTheme.js";
 import type { ModelSelectionView } from "@zcode/services";
 import type { ConversationAttachmentReadParams, ConversationTransport } from "@/v4/transport.js";
 import type {
+  OpenAttachmentPreviewSideTabRequest,
   OpenPlanDetailSideTabRequest,
   OpenWorkflowActorSessionSideTabRequest,
   OpenWorkflowArtifactSideTabRequest,
@@ -177,6 +178,8 @@ export interface ConversationRowRenderContext {
     target: ConversationRowTarget,
   ) => Promise<V4ConversationFileRewindPreviewResult>;
   applyFileRewind?: (target: ConversationRowTarget) => Promise<CommandAck>;
+  /** 附件预览侧栏入口：行只发「哪个附件的什么来源」，workspace 身份由宿主补齐。 */
+  onOpenAttachmentPreview?: (request: OpenAttachmentPreviewSideTabRequest) => void;
   /** 已发送 image/video 预览；由 pane 绑定的 workspace transport 注入。 */
   readAttachment?: (
     params: ConversationAttachmentReadParams,

@@ -244,7 +244,9 @@ import { useOptionalCodingPlanUpgradeDialog } from "@/settings/CodingPlanUpgrade
 import { setPendingSettingsSectionIntent } from "@/lib/settingsNavigation.js";
 import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
 import type {
+  OpenAttachmentPreviewSideTabRequest,
   OpenPlanDetailSideTabRequest,
+  OpenScopedAttachmentPreviewSideTabRequest,
   OpenScopedPlanDetailSideTabRequest,
   OpenWorkflowRunSideTabRequest,
   OpenWorkflowRunDirectorySideTabRequest,
@@ -346,6 +348,8 @@ export interface SessionPaneProps {
   onOpenBrowserUrl?: (url: string) => void;
   onOpenAutomationsMain?: OpenAutomationsMain;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
+  /** 附件预览侧栏入口；由外壳补齐 workspace 身份后落到 side pane tab。 */
+  onOpenAttachmentPreview?: (request: OpenScopedAttachmentPreviewSideTabRequest) => void;
   onAutoOpenAssistantPptx?: (request: AssistantPreviewCardsAutoOpenRequest) => void;
   onOpenFileLink?: (target: MessageFileLinkTarget) => void;
   onOpenBackgroundBash?: (request: OpenBackgroundBashSideTabRequest) => void;
@@ -522,6 +526,7 @@ export function SessionPane({
   onOpenBrowserUrl,
   onOpenAutomationsMain,
   onOpenCodeViewer,
+  onOpenAttachmentPreview,
   onAutoOpenAssistantPptx,
   onOpenFileLink,
   onOpenSubagentSession,
@@ -2160,6 +2165,19 @@ export function SessionPane({
     [sessionId, snapshot?.config, snapshot?.sessionId],
   );
 
+  const handleOpenAttachmentPreview = useCallback(
+    (request: OpenAttachmentPreviewSideTabRequest) => {
+      if (!onOpenAttachmentPreview) return;
+      // 行与输入框只发「哪个附件的什么来源」；workspace 身份由 pane 冻结后补齐。
+      onOpenAttachmentPreview({
+        ...request,
+        workspacePath,
+        ...(workspaceIdentity ? { workspaceIdentity } : {}),
+      });
+    },
+    [onOpenAttachmentPreview, workspaceIdentity, workspacePath],
+  );
+
   const rowContext = useMemo<ConversationRowRenderContext>(
     () => ({
       workspacePath,
@@ -2183,6 +2201,7 @@ export function SessionPane({
       onOpenBrowserUrl,
       onOpenAutomationsMain,
       onOpenCodeViewer,
+      onOpenAttachmentPreview: onOpenAttachmentPreview ? handleOpenAttachmentPreview : undefined,
       onAutoOpenAssistantPptx: handleAutoOpenAssistantPptx,
       assistantPreviewPptxAutoOpenTarget,
       onOpenFileLink,
@@ -2241,6 +2260,7 @@ export function SessionPane({
       onOpenBrowserUrl,
       onOpenAutomationsMain,
       onOpenCodeViewer,
+      handleOpenAttachmentPreview,
       handleAutoOpenAssistantPptx,
       assistantPreviewPptxAutoOpenTarget,
       onOpenFileLink,
@@ -3272,9 +3292,7 @@ export function SessionPane({
       };
       void sendGuide().then((ack) => {
         if (ack.status !== "accepted" && ack.status !== "noop") {
-          logger.warn(
-            `[v4-pane] sendQueuedGuide 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`,
-          );
+          logger.warn(`[v4-pane] sendQueuedGuide 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
           toast(
             intl.formatMessage(
               { id: "chat.queue.sendGuideFailed" },
@@ -4494,73 +4512,76 @@ export function SessionPane({
       ) : null}
       <ConversationComposer
         key="conversation-composer"
-      // Snapshot 仍服务用量、路由与运行态；工具栏的 mode/model 只读下方 Composer Draft。
-      snapshot={snapshot}
-      sessionId={sessionId}
-      // 草稿 taskId 仍为 null，但 prewarm 已经拥有独立 AgentRuntime。
-      // 只给 Skill catalog 下发 effective id，避免 UI 扫到 prewarm runtime 尚未加载的新 Skill。
-      skillCatalogSessionId={effectiveSessionId}
-      draftMode={isDraft}
-      draftConfig={draftConfig}
-      composerDraft={composerDraft}
-      replaceComposerDraft={replaceComposerDraft}
-      submissionReady={composerSubmissionReady}
-      updateComposerContent={updateComposerContent}
-      createSubmissionFromComposer={createSubmissionFromComposer}
-      contextHeader={isDraft ? draftComposerHeader : undefined}
-      centered={isDraft}
-      blockingRequestId={blockingInteractionId}
-      listenAddToChatEvents={focused}
-      externalTextInsertRequest={focused && sessionId === null ? composerTextInsertRequest : null}
-      onExternalTextInsertApplied={handleExternalTextInsertApplied}
-      autoFocusEnabled={focused}
-      disabled={
-        connecting ||
-        draftRuntimeRebuilding ||
-        queueEditActiveForCurrentComposer ||
-        quotaBanner.state.blocksSubmit
-      }
-      workspacePath={workspacePath}
-      workspaceIdentity={workspaceIdentity}
-      remoteSessionId={remoteSessionId ?? undefined}
-      modelSelectionView={modelSelectionView}
-      modelSelectionState={modelSelectionRead.state}
-      modelSelectionReload={modelSelectionRead.reload}
-      attachmentSessionId={effectiveSessionId}
-      attachmentPut={attachmentPut}
-      onRuntimeRestart={onRuntimeRestart}
-      onRuntimeLifecycle={onRuntimeLifecycle}
-      provider={provider}
-      telemetryDraftConfig={telemetryDraftConfig}
-      telemetryVisible={telemetryVisible && conversationTelemetryForegroundEnabled}
-      readPlanIdentitySnapshot={readPlanIdentitySnapshot}
-      onSendText={handleSendText}
-      onDraftStateChange={handleComposerDraftStateChange}
-      composerRestoreRequest={composerRestoreRequest}
-      onComposerRestoreApplied={handleComposerRestoreApplied}
-      onStop={handleStopFromButton}
-      onSelectModel={handleSelectModel}
-      onSelectThought={handleSelectThought}
-      onSwitchMode={handleSwitchMode}
-      onOpenRunningBackgroundWorks={
-        sessionId && runningBackgroundWorkCount > 0 ? handleOpenRunningBackgroundWorks : undefined
-      }
-      backgroundWorkOpenTarget={soleRunningWorkflowRunTarget ? "workflow-run" : "panel"}
-      // 父轮结束后 subagents.running 的目录投影可能短暂落后于仍为 running 的
-      // backgroundWorks；Composer 若直接读目录会提前隐藏 Agent 入口。这里复用状态面板按
-      // childSessionId 精确回退后的计数，让两个入口共享同一份运行态真值。
-      runningSubagentCount={runningAgentCount}
-      onRecoverCustomModelSelection={handleRecoverCustomModelSelection}
-      onSendCompressionCommand={handleSendCompressionCommand}
-      error={composerError}
-      onDismissError={handleDismissComposerError}
-      onOpenModelSettings={handleOpenModelSettings}
-      onOpenModelUpgrade={handleOpenModelUpgrade}
-      onOpenCodeViewer={onOpenCodeViewer}
-      suppressGoalCommands={selectionSideChat}
-      appSlashCommands={appSlashCommands}
-      onDropTargetControllerChange={handleDropTargetControllerChange}
-    />
+        // Snapshot 仍服务用量、路由与运行态；工具栏的 mode/model 只读下方 Composer Draft。
+        snapshot={snapshot}
+        sessionId={sessionId}
+        // 草稿 taskId 仍为 null，但 prewarm 已经拥有独立 AgentRuntime。
+        // 只给 Skill catalog 下发 effective id，避免 UI 扫到 prewarm runtime 尚未加载的新 Skill。
+        skillCatalogSessionId={effectiveSessionId}
+        draftMode={isDraft}
+        draftConfig={draftConfig}
+        composerDraft={composerDraft}
+        replaceComposerDraft={replaceComposerDraft}
+        submissionReady={composerSubmissionReady}
+        updateComposerContent={updateComposerContent}
+        createSubmissionFromComposer={createSubmissionFromComposer}
+        contextHeader={isDraft ? draftComposerHeader : undefined}
+        centered={isDraft}
+        blockingRequestId={blockingInteractionId}
+        listenAddToChatEvents={focused}
+        externalTextInsertRequest={focused && sessionId === null ? composerTextInsertRequest : null}
+        onExternalTextInsertApplied={handleExternalTextInsertApplied}
+        autoFocusEnabled={focused}
+        disabled={
+          connecting ||
+          draftRuntimeRebuilding ||
+          queueEditActiveForCurrentComposer ||
+          quotaBanner.state.blocksSubmit
+        }
+        workspacePath={workspacePath}
+        workspaceIdentity={workspaceIdentity}
+        remoteSessionId={remoteSessionId ?? undefined}
+        modelSelectionView={modelSelectionView}
+        modelSelectionState={modelSelectionRead.state}
+        modelSelectionReload={modelSelectionRead.reload}
+        attachmentSessionId={effectiveSessionId}
+        attachmentPut={attachmentPut}
+        onRuntimeRestart={onRuntimeRestart}
+        onRuntimeLifecycle={onRuntimeLifecycle}
+        provider={provider}
+        telemetryDraftConfig={telemetryDraftConfig}
+        telemetryVisible={telemetryVisible && conversationTelemetryForegroundEnabled}
+        readPlanIdentitySnapshot={readPlanIdentitySnapshot}
+        onSendText={handleSendText}
+        onDraftStateChange={handleComposerDraftStateChange}
+        composerRestoreRequest={composerRestoreRequest}
+        onComposerRestoreApplied={handleComposerRestoreApplied}
+        onStop={handleStopFromButton}
+        onSelectModel={handleSelectModel}
+        onSelectThought={handleSelectThought}
+        onSwitchMode={handleSwitchMode}
+        onOpenRunningBackgroundWorks={
+          sessionId && runningBackgroundWorkCount > 0 ? handleOpenRunningBackgroundWorks : undefined
+        }
+        backgroundWorkOpenTarget={soleRunningWorkflowRunTarget ? "workflow-run" : "panel"}
+        // 父轮结束后 subagents.running 的目录投影可能短暂落后于仍为 running 的
+        // backgroundWorks；Composer 若直接读目录会提前隐藏 Agent 入口。这里复用状态面板按
+        // childSessionId 精确回退后的计数，让两个入口共享同一份运行态真值。
+        runningSubagentCount={runningAgentCount}
+        onRecoverCustomModelSelection={handleRecoverCustomModelSelection}
+        onSendCompressionCommand={handleSendCompressionCommand}
+        error={composerError}
+        onDismissError={handleDismissComposerError}
+        onOpenModelSettings={handleOpenModelSettings}
+        onOpenModelUpgrade={handleOpenModelUpgrade}
+        onOpenCodeViewer={onOpenCodeViewer}
+        {...(onOpenAttachmentPreview
+          ? { onOpenAttachmentPreview: handleOpenAttachmentPreview }
+          : {})}
+        suppressGoalCommands={selectionSideChat}
+        appSlashCommands={appSlashCommands}
+        onDropTargetControllerChange={handleDropTargetControllerChange}
+      />
     </>
   );
   const pendingGuideProjection = snapshot ? projectPendingGuideQueue(snapshot.queue) : null;

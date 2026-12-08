@@ -8,12 +8,14 @@ import {
   BugIcon,
   FileCode2Icon,
   FileDiffIcon,
+  FileIcon,
   MapIcon,
   MessageSquareTextIcon,
   ListTreeIcon,
   NotepadTextIcon,
   PackageIcon,
   PaletteIcon,
+  PaperclipIcon,
   SquareTerminalIcon,
   TerminalIcon,
   WaypointsIcon,
@@ -340,6 +342,14 @@ export function SidePaneTabIcon({ tab }: { tab: WorkspaceSidePaneTab }) {
     return <BrowserUseTabIcon tab={tab} />;
   }
 
+  if (tab.type === "new-tab") {
+    return <FileIcon className="size-3.5" />;
+  }
+
+  if (tab.type === "attachment-preview") {
+    return <PaperclipIcon className="size-3.5" />;
+  }
+
   if (tab.source.type === "patch") {
     const fileDisplayTarget = getPatchFileDisplayTarget(tab.source);
     if (fileDisplayTarget) {
@@ -545,6 +555,14 @@ export function getSidePaneTabTitle(
   // 用页面标题（agent 导航后由 getState 回填），缺省复用 browser.title 文案。
   if (tab.type === "browser-use") {
     return tab.title?.trim() || formatMessage({ id: "browser.title" });
+  }
+
+  if (tab.type === "new-tab") {
+    return formatMessage({ id: "sidePane.newTab" });
+  }
+
+  if (tab.type === "attachment-preview") {
+    return tab.filename || formatMessage({ id: "sidePane.attachmentPreview" });
   }
 
   return tab.source.title || formatMessage({ id: "codeViewer.title" });

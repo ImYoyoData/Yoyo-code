@@ -43,6 +43,9 @@ import {
   BROWSER_USE_OPERATION_INDICATOR_DURATION_MS,
   openCodeViewerSidePane,
   openCodeViewerSidePanes,
+  openNewTabSidePane,
+  openAttachmentPreviewSidePane,
+  adoptDraftAttachmentPreviewTabs,
   activateGitSidePane,
   getActiveSidePaneTab,
   getVisibleSidePaneTabs,
@@ -59,6 +62,7 @@ import {
   stampSidePaneTabsOwnership,
   type BrowserSidePaneMetadata,
   type TreemappingSidePaneTab,
+  type OpenScopedAttachmentPreviewSideTabRequest,
   type OpenScopedSubagentSideTabRequest,
   type OpenBackgroundBashSideTabRequest,
   openBackgroundBashSidePane,
@@ -211,6 +215,8 @@ export function useAppPanels(options: {
   const lastActiveSubagentTabByRootRef = useRef<Map<string, string>>(new Map());
   const sidePaneOwnerIdRef = useRef(sidePaneOwnerId);
   sidePaneOwnerIdRef.current = sidePaneOwnerId;
+  // 草稿（null）→ 正式任务的迁移检测；初始值跟随首次 owner，不触发迁移。
+  const previousSidePaneOwnerIdRef = useRef(sidePaneOwnerId);
   const activeWorkspaceKeyRef = useRef(activeWorkspaceKey);
   activeWorkspaceKeyRef.current = activeWorkspaceKey;
   const activeTabByOwnerRef = useRef<Map<string, string>>(new Map());
@@ -265,6 +271,15 @@ export function useAppPanels(options: {
     },
     [commitSidePaneState, workspaceRemoteSessionId],
   );
+
+  useEffect(() => {
+    const previousOwnerId = previousSidePaneOwnerIdRef.current;
+    previousSidePaneOwnerIdRef.current = sidePaneOwnerId;
+    // 草稿首发：把输入框附件预览 tab 迁到新任务，避免面板在发送瞬间收起。
+    // 只迁移 attachment-preview；其他 tab 的归属语义各自有宿主。
+    if (previousOwnerId !== null || sidePaneOwnerId === null) return;
+    commitSidePaneState((current) => adoptDraftAttachmentPreviewTabs(current, sidePaneOwnerId));
+  }, [commitSidePaneState, sidePaneOwnerId]);
 
   useEffect(() => {
     const previousKey = activeSidePaneMemoryKeyRef.current;
@@ -345,6 +360,30 @@ export function useAppPanels(options: {
       return resolved.sidePaneState;
     });
   }, [activeTaskId, activeWorkspaceKey, commitSidePaneState, sidePaneOwnerId]);
+
+  const handleOpenNewTab = useCallback(() => {
+    revealSidePaneForCurrentOwner();
+    commitOpenedSidePaneState((current) =>
+      openNewTabSidePane(current, {
+        workspaceKey: activeWorkspaceKeyRef.current ?? workspaceAbsPath,
+        ownerTaskId: sidePaneOwnerIdRef.current,
+      }),
+    );
+  }, [commitOpenedSidePaneState, revealSidePaneForCurrentOwner, workspaceAbsPath]);
+
+  const handleOpenAttachmentPreview = useCallback(
+    (request: OpenScopedAttachmentPreviewSideTabRequest) => {
+      revealSidePaneForCurrentOwner();
+      commitOpenedSidePaneState((current) =>
+        openAttachmentPreviewSidePane(current, {
+          ...request,
+          workspaceKey: request.workspaceIdentity?.trim() || request.workspacePath,
+          ownerTaskId: sidePaneOwnerIdRef.current,
+        }),
+      );
+    },
+    [commitOpenedSidePaneState, revealSidePaneForCurrentOwner],
+  );
 
   const handleOpenCodeViewer = useCallback(
     (source: CodeViewerSource) => {
@@ -1579,6 +1618,8 @@ export function useAppPanels(options: {
     // 回调
     handleOpenCodeViewer,
     handleOpenCodeViewers,
+    handleOpenNewTab,
+    handleOpenAttachmentPreview,
     handleOpenBrowserUrl,
     handleToggleBrowser,
     handleOpenBrowserTab,

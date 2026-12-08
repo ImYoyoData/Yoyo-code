@@ -28,6 +28,13 @@ import {
   safeWebviewCall,
   type BrowserState,
 } from "@/embeddedBrowserHelpers.js";
+import {
+  getBrowserVisitScopeKey,
+  isTrackableBrowserVisitUrl,
+  readBrowserRecentVisits,
+  recordBrowserVisit,
+  updateBrowserVisitMetadata,
+} from "@/store/browserRecentVisitsStore.js";
 
 type PendingGuestNavigationCompletion = {
   resolve: () => void;
@@ -122,6 +129,12 @@ export function UnifiedBrowserView({
   const platform = usePlatform();
   const { intl } = useZCodeIntl();
   const desktopZoomFactor = useDesktopZoomFactor();
+  const effectiveWorkspaceKey = workspaceKey ?? (workspaceIdentity?.trim() || workspacePath);
+  // 最近访问按工作区 + 远端连接共享；同一工作区的任务与草稿看到同一份历史。
+  const recentVisitsScopeKey = getBrowserVisitScopeKey({
+    workspaceKey: effectiveWorkspaceKey ?? "",
+    ...(remoteSessionId ? { remoteSessionId } : {}),
+  });
 
   const [addressValue, setAddressValue] = useState("");
   const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_BROWSER_STATE);
@@ -253,6 +266,20 @@ export function UnifiedBrowserView({
   onPageMetadataChangeRef.current = onPageMetadataChange;
   const onUrlChangeRef = useRef(onUrlChange);
   onUrlChangeRef.current = onUrlChange;
+  // 访问版本属于提交导航的 tab，不能从工作区共享历史借用其他 tab 的新版本。
+  const committedVisitRef = useRef<{
+    scopeKey: string;
+    url: string;
+    lastVisitedAt: number;
+    webview: ElectronWebviewTag;
+  } | null>(null);
+  // 已提交的主框架地址：标题/favicon 事件不带 URL，只能对最近一次提交更新元数据。
+  const activeCommittedUrlRef = useRef(DEFAULT_BROWSER_URL);
+  // 恢复抑制只覆盖首个可记录的主框架提交；重定向提交也会结束本次恢复生命周期。
+  // residency 恢复由 main 直接重放 pageState，不会走 openUrl("restore")，这里按初始 URL 预置标记。
+  const restoreVisitUrlRef = useRef<string | null>(
+    isResidencyRestore && initialUrl ? initialUrl : null,
+  );
 
   const completePendingGuestNavigation = useCallback(
     (completion?: PendingGuestNavigationCompletion | null) => {
@@ -406,37 +433,84 @@ export function UnifiedBrowserView({
   });
 
   // ---- 从 webview 同步 chrome 状态（url/前进后退/标题）----
-  const syncBrowserState = useCallback((target: ElectronWebviewTag) => {
-    // guest 在 dom-ready 前 / 导航 churn / 重附过程中未 attach，同步方法会抛
-    // "must be attached to the DOM"，统一走 safeWebviewCall 兜底，避免冒泡到 window.onerror。
-    const onDetached = (error: unknown) => {
-      logger.debug("[browser-use] 跳过未就绪 webview 的状态同步", {
-        error: error instanceof Error ? error.message : String(error),
+  const syncBrowserState = useCallback(
+    (target: ElectronWebviewTag) => {
+      // guest 在 dom-ready 前 / 导航 churn / 重附过程中未 attach，同步方法会抛
+      // "must be attached to the DOM"，统一走 safeWebviewCall 兜底，避免冒泡到 window.onerror。
+      const onDetached = (error: unknown) => {
+        logger.debug("[browser-use] 跳过未就绪 webview 的状态同步", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      };
+      const currentUrl =
+        safeWebviewCall(() => target.getURL(), "", onDetached) || DEFAULT_BROWSER_URL;
+      const canGoBack = safeWebviewCall(() => target.canGoBack(), false, onDetached);
+      const canGoForward = safeWebviewCall(() => target.canGoForward(), false, onDetached);
+      const title = safeWebviewCall(() => target.getTitle(), "", onDetached);
+      if (currentUrl !== DEFAULT_BROWSER_URL) {
+        lastRestorableUrlRef.current = currentUrl;
+      }
+      setAddressValue(displayBrowserUrl(currentUrl));
+      setBrowserState((prev) => ({
+        ...prev,
+        canGoBack,
+        canGoForward,
+        currentUrl,
+        isReady: true,
+        title,
+      }));
+      onPageMetadataChangeRef.current?.({ title: title || undefined });
+      updateBrowserVisitMetadata(
+        recentVisitsScopeKey,
+        currentUrl,
+        committedVisitRef.current?.webview === target
+          ? committedVisitRef.current.lastVisitedAt
+          : NaN,
+        { title, faviconUrl: null },
+      );
+      // 页面 url 不可信：仅用于展示与 tab 持久化，不参与任何执行路径。
+      if (currentUrl !== DEFAULT_BROWSER_URL) {
+        onUrlChangeRef.current?.(currentUrl);
+      }
+    },
+    [recentVisitsScopeKey],
+  );
+
+  /**
+   * 真实主框架提交才写入最近访问：did-navigate / did-navigate-in-page 共用。
+   * 访问版本取 max(now, 上一版本 + 1)，避免同毫秒重复访问覆盖旧截图。
+   */
+  const recordCommittedVisit = useCallback(
+    (target: ElectronWebviewTag) => {
+      if (!recentVisitsScopeKey) return;
+      const url = safeWebviewCall(() => target.getURL(), "");
+      if (!url || !isTrackableBrowserVisitUrl(url)) return;
+      activeCommittedUrlRef.current = url;
+      const isAutomaticRestoreCommit = restoreVisitUrlRef.current === url;
+      restoreVisitUrlRef.current = null;
+      if (isAutomaticRestoreCommit) {
+        committedVisitRef.current = null;
+        return;
+      }
+      const previousVersion =
+        readBrowserRecentVisits(recentVisitsScopeKey).find((item) => item.url === url)
+          ?.lastVisitedAt ?? 0;
+      const lastVisitedAt = Math.max(Date.now(), previousVersion + 1);
+      committedVisitRef.current = {
+        scopeKey: recentVisitsScopeKey,
+        url,
+        lastVisitedAt,
+        webview: target,
+      };
+      recordBrowserVisit(recentVisitsScopeKey, {
+        url,
+        title: "",
+        faviconUrl: null,
+        lastVisitedAt,
       });
-    };
-    const currentUrl =
-      safeWebviewCall(() => target.getURL(), "", onDetached) || DEFAULT_BROWSER_URL;
-    const canGoBack = safeWebviewCall(() => target.canGoBack(), false, onDetached);
-    const canGoForward = safeWebviewCall(() => target.canGoForward(), false, onDetached);
-    const title = safeWebviewCall(() => target.getTitle(), "", onDetached);
-    if (currentUrl !== DEFAULT_BROWSER_URL) {
-      lastRestorableUrlRef.current = currentUrl;
-    }
-    setAddressValue(displayBrowserUrl(currentUrl));
-    setBrowserState((prev) => ({
-      ...prev,
-      canGoBack,
-      canGoForward,
-      currentUrl,
-      isReady: true,
-      title,
-    }));
-    onPageMetadataChangeRef.current?.({ title: title || undefined });
-    // 页面 url 不可信：仅用于展示与 tab 持久化，不参与任何执行路径。
-    if (currentUrl !== DEFAULT_BROWSER_URL) {
-      onUrlChangeRef.current?.(currentUrl);
-    }
-  }, []);
+    },
+    [recentVisitsScopeKey],
+  );
 
   // ---- webview 事件接线 + did-attach 上报 guestId ----
   useEffect(() => {
@@ -508,13 +582,28 @@ export function UnifiedBrowserView({
       syncBrowserState(webview);
     };
 
-    const handleNavigation = () => {
+    const handleNavigation = (event: ElectronWebviewNavigationEvent) => {
+      // did-navigate-in-page 也可能是子帧；只有主框架提交才进入地址栏和最近访问。
+      const isMainFrame = event.type === "did-navigate" || event.isMainFrame === true;
+      if (isMainFrame) {
+        // 提交导航先清掉旧版本号，只有真正写入新访问时才重建；否则标题/favicon 更新会写到旧页面。
+        committedVisitRef.current = null;
+        recordCommittedVisit(webview);
+      }
       syncBrowserState(webview);
     };
 
     const handleTitleUpdated = (event: ElectronWebviewTitleEvent) => {
       setBrowserState((prev) => ({ ...prev, title: event.title }));
       onPageMetadataChangeRef.current?.({ title: event.title || undefined });
+      updateBrowserVisitMetadata(
+        recentVisitsScopeKey,
+        activeCommittedUrlRef.current,
+        committedVisitRef.current?.webview === webview
+          ? committedVisitRef.current.lastVisitedAt
+          : NaN,
+        { title: event.title, faviconUrl: null },
+      );
     };
 
     const handleDidFailLoad = (event: ElectronWebviewDidFailLoadEvent) => {
@@ -649,7 +738,9 @@ export function UnifiedBrowserView({
     isResidencyRestore,
     isSelected,
     platform,
+    recordCommittedVisit,
     reportBrowserGuest,
+    recentVisitsScopeKey,
     setGuestZoomFactor,
     syncBrowserState,
     webview,
@@ -810,6 +901,8 @@ export function UnifiedBrowserView({
       setAddressValue(displayBrowserUrl(nextUrl));
       setHasNavigated(true);
       lastRestorableUrlRef.current = nextUrl;
+      // 恢复态首个提交不算用户的新访问；重定向/链接导航会清掉该标记。
+      if (source === "restore") restoreVisitUrlRef.current = nextUrl;
       onUrlChange?.(nextUrl);
       setBrowserState((prev) => ({ ...prev, errorMessage: null, loadErrorCode: null }));
       lastRequestedUrlRef.current = nextUrl;
@@ -968,6 +1061,14 @@ export function UnifiedBrowserView({
           onPageMetadataChangeRef.current?.({
             faviconUrl: event.favicons[0] ?? null,
           });
+          updateBrowserVisitMetadata(
+            recentVisitsScopeKey,
+            activeCommittedUrlRef.current,
+            committedVisitRef.current?.webview === node
+              ? committedVisitRef.current.lastVisitedAt
+              : NaN,
+            { title: "", faviconUrl: event.favicons[0] ?? null },
+          );
         };
         // favicon 是可能只触发一次的 guest 事件；等 useEffect 才接线时，
         // 它可能已在 webview ref 提交与 effect 执行之间发出。ref 阶段同步监听可封住该窗口。
@@ -982,7 +1083,7 @@ export function UnifiedBrowserView({
       if (node) webviewTeardownProbeRef.current.hadWebview = true;
       setWebview(node);
     },
-    [logWebviewTeardown],
+    [logWebviewTeardown, recentVisitsScopeKey],
   );
 
   const handleRetryGuest = useCallback(() => {

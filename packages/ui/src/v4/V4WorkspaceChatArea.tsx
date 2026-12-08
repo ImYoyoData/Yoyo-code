@@ -11,6 +11,7 @@ import type { AssistantPreviewCardsAutoOpenRequest } from "@/lib/assistantPrevie
 import type { OpenAutomationsMain } from "@/lib/taskNavigationHistory.js";
 import type { MessageFileLinkTarget } from "@/components/ai-elements/message.js";
 import type {
+  OpenScopedAttachmentPreviewSideTabRequest,
   OpenScopedSubagentSideTabRequest,
   OpenBackgroundBashSideTabRequest,
   OpenScopedSubagentDirectorySideTabRequest,
@@ -105,6 +106,7 @@ interface V4WorkspaceChatAreaProps {
   onOpenBrowserUrl?: (url: string) => void;
   onOpenAutomationsMain?: OpenAutomationsMain;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
+  onOpenAttachmentPreview?: (request: OpenScopedAttachmentPreviewSideTabRequest) => void;
   onAutoOpenAssistantPptx?: (request: AssistantPreviewCardsAutoOpenRequest) => void;
   onOpenFileLink?: (target: MessageFileLinkTarget) => void;
   onOpenBackgroundBash?: (request: OpenBackgroundBashSideTabRequest) => void;
@@ -166,6 +168,7 @@ export function V4WorkspaceChatArea({
   onOpenBrowserUrl,
   onOpenAutomationsMain,
   onOpenCodeViewer,
+  onOpenAttachmentPreview,
   onAutoOpenAssistantPptx,
   onOpenFileLink,
   onOpenSubagentSession,
@@ -291,6 +294,7 @@ export function V4WorkspaceChatArea({
       onOpenBrowserUrl,
       onOpenAutomationsMain,
       onOpenCodeViewer,
+      onOpenAttachmentPreview,
       onAutoOpenAssistantPptx,
       onOpenFileLink,
       onOpenSubagentSession,
@@ -336,6 +340,7 @@ export function V4WorkspaceChatArea({
       onOpenBrowserUrl,
       onOpenAutomationsMain,
       onOpenCodeViewer,
+      onOpenAttachmentPreview,
       onAutoOpenAssistantPptx,
       onOpenFileLink,
       onOpenSubagentSession,

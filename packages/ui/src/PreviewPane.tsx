@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
 import { cn } from "@/components/lib/utils.js";
 import type { FileBinaryPreview, FileMediaPreview, FileTextSlice } from "@zcode/shared";
+import type { IFileService, IMediaPreviewService } from "@zcode/services";
 import { TID_PREVIEW_PANE } from "@zcode/shared";
 import { useWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { usePptxFileWatch } from "@/hooks/usePptxFileWatch.js";
@@ -468,13 +469,33 @@ function buildCodeViewerBreadcrumb(
 
   const sourceSegments = normalizeBreadcrumbPathSegments(normalizedSourcePath);
   return {
-    rootLabel: sourcePath.startsWith("/") ? "/" : (sourceSegments[0] ?? null),
+    // 只有文件名的相对路径（如无本地路径的附件）没有根目录；过去把文件名同时当成根和文件，
+    // 面包屑显示成「a.md > a.md」。
+    rootLabel: sourcePath.startsWith("/")
+      ? "/"
+      : sourceSegments.length > 1
+        ? (sourceSegments[0] ?? null)
+        : null,
     parentSegments: sourcePath.startsWith("/")
       ? sourceSegments.slice(0, -1)
       : sourceSegments.slice(1, -1),
     fileLabel: sourceSegments.at(-1) ?? sourceLeaf,
     fileIconSrc: descriptor.fileIconSrc,
   };
+}
+
+/**
+ * PreviewPane 的文件读取来源（docs/ui/preview-pane.md「读取来源」）。
+ * 缺省为当前 workspace 的服务：工作区文件、远程工作区都走这里，行为不变。
+ * 附件预览等不在 workspace 里的内容注入自己的实现；注入后按只读快照处理：
+ * 不显示文件动作、不能加代码评论、不监听文件变化。
+ */
+export interface PreviewPaneReadSource {
+  fileService: Pick<
+    IFileService,
+    "stat" | "readTextFile" | "readFileRange" | "readMediaPreview" | "readBinaryPreview"
+  >;
+  mediaPreviewService: IMediaPreviewService | null;
 }
 
 export function PreviewPane({
@@ -484,6 +505,8 @@ export function PreviewPane({
   onOpenCodeViewer,
   renderHeavyContent = true,
   markdownSelectionTarget,
+  readSource,
+  defaultMarkdownViewMode = "preview",
 }: {
   source: CodeViewerSource | null;
   onClose: () => void;
@@ -492,6 +515,10 @@ export function PreviewPane({
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
   renderHeavyContent?: boolean;
   markdownSelectionTarget?: MarkdownSelectionTarget;
+  /** 外部读取来源；缺省用当前 workspace 的服务。需保持引用稳定，变化会触发重新读取。 */
+  readSource?: PreviewPaneReadSource;
+  /** Markdown 打开时的默认视图；附件预览传 code（先看原文），工作区文件保持 preview。 */
+  defaultMarkdownViewMode?: "preview" | "code";
 }) {
   const platform = usePlatform();
   const { intl } = useZCodeIntl();
@@ -514,11 +541,13 @@ export function PreviewPane({
     matchedOpenContext.isRemoteWorkspace,
   );
   const fileActions = useFileContextActions();
-  const { fileService, fileWatcherService, mediaPreviewService } = useWorkspaceServices(
+  const workspaceServices = useWorkspaceServices(
     sourceWorkspacePath,
     source?.workspaceRemoteSessionId,
     source?.workspaceIdentity,
   );
+  const fileWatcherService = workspaceServices.fileWatcherService;
+  const { fileService, mediaPreviewService } = readSource ?? workspaceServices;
   const [filePreview, setFilePreview] = useState<FileTextSlice | null>(null);
   const [fileTooLarge, setFileTooLarge] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(false);
@@ -548,7 +577,9 @@ export function PreviewPane({
   const [error, setError] = useState<string | null>(null);
   const [installedEditors, setInstalledEditors] = useState<EditorInfo[]>([]);
   const [preferredEditorId] = useState<string | null>(() => readLastSelectedEditorId());
-  const [markdownViewMode, setMarkdownViewMode] = useState<"preview" | "code">("preview");
+  const [markdownViewMode, setMarkdownViewMode] = useState<"preview" | "code">(
+    defaultMarkdownViewMode,
+  );
   const [svgViewMode, setSvgViewMode] = useState<"preview" | "code">("preview");
   const [wrapLongLinesOverride, setWrapLongLinesOverride] = useState<boolean | null>(null);
   const [breadcrumbMaskState, setBreadcrumbMaskState] = useState<BreadcrumbMaskState>("none");
@@ -574,10 +605,13 @@ export function PreviewPane({
   const showDocumentHeaderDivider = shouldShowPreviewPaneHeaderDivider(source);
   const pptxSourcePath = pptxSource?.path ?? null;
   const pptxReferenceNavigation = pptxSource?.referenceNavigation ?? null;
-  const { ready: pptxFileWatchReady, reloadGeneration: pptxReloadGeneration } = usePptxFileWatch({
-    filePath: pptxSourcePath,
+  const pptxFileWatch = usePptxFileWatch({
+    // 外部读取来源是只读快照，不监听 workspace 文件变化。
+    filePath: readSource ? null : pptxSourcePath,
     fileWatcherService,
   });
+  const pptxFileWatchReady = readSource ? true : pptxFileWatch.ready;
+  const pptxReloadGeneration = pptxFileWatch.reloadGeneration;
   const diffFilePreviewSource = useMemo(
     () =>
       source?.type === "patch" || source?.type === "multi-file-diff"
@@ -596,14 +630,14 @@ export function PreviewPane({
       : null;
   const codeCommentBucket = useMemo(
     () =>
-      source?.type !== "code-review" && source?.path && sourceWorkspacePath
+      !readSource && source?.type !== "code-review" && source?.path && sourceWorkspacePath
         ? {
             workspacePath: sourceWorkspacePath,
             workspaceIdentity: source.workspaceIdentity,
             sourcePath: source.path,
           }
         : null,
-    [source, sourceWorkspacePath],
+    [readSource, source, sourceWorkspacePath],
   );
   const codeComments = useCodeCommentPreviewStore((state) =>
     // code-review 不读取 Composer 评论 store，但这里每次 selector 求值都不能返回新的 []，
@@ -630,7 +664,7 @@ export function PreviewPane({
   const canOpenDiffFilePreview = Boolean(diffFilePreviewSource && onOpenCodeViewer);
   const wrapLongLines = wrapLongLinesOverride ?? codePreviewSettings.wrapLongLines;
   const canCreateCodeComment = Boolean(
-    source?.type !== "code-review" && source?.path && sourceWorkspacePath,
+    !readSource && source?.type !== "code-review" && source?.path && sourceWorkspacePath,
   );
   const displayOptions = useMemo(
     () =>
@@ -694,7 +728,7 @@ export function PreviewPane({
 
     setMarkdownViewMode(
       source.type !== "code-review" && (isMarkdownSource(source) || isMarkdownFilePath(source.path))
-        ? "preview"
+        ? defaultMarkdownViewMode
         : "code",
     );
     setSvgViewMode(
@@ -703,7 +737,7 @@ export function PreviewPane({
         : "code",
     );
     setWrapLongLinesOverride(null);
-  }, [source]);
+  }, [defaultMarkdownViewMode, source]);
 
   const handleSubmitCodeComment = useCallback(
     (params: { range: CodeCommentRange; selectedText: string; comment: string }) => {
@@ -1668,7 +1702,7 @@ export function PreviewPane({
                     </DropdownMenuCheckboxItem>
                   </>
                 ) : null}
-                {source.path ? (
+                {source.path && !readSource ? (
                   <>
                     {hasMoreMenu ? <DropdownMenuSeparator /> : null}
                     <DropdownMenuItem
@@ -1696,34 +1730,36 @@ export function PreviewPane({
             </DropdownMenu>
           ) : null}
           {/* 第一期 PPTX 明确为只读预览，不展示任何编辑入口。 */}
-          <Button
-            type="button"
-            size="icon-md"
-            variant="ghost"
-            className="shrink-0 text-foreground-subtle hover:text-foreground disabled:text-foreground-subtlest"
-            onClick={() => {
-              void handleOpenInEditor();
-            }}
-            disabled={!canOpenInEditor}
-            title={
-              selectedEditor
-                ? intl.formatMessage(
-                    { id: "appHeader.openInEditor" },
-                    { editor: selectedEditor.name },
-                  )
-                : intl.formatMessage({ id: "chat.changeSummary.openInEditor" })
-            }
-            aria-label={
-              selectedEditor
-                ? intl.formatMessage(
-                    { id: "appHeader.openInEditor" },
-                    { editor: selectedEditor.name },
-                  )
-                : intl.formatMessage({ id: "chat.changeSummary.openInEditor" })
-            }
-          >
-            <ExternalLinkIcon className="size-3.5" />
-          </Button>
+          {!readSource ? (
+            <Button
+              type="button"
+              size="icon-md"
+              variant="ghost"
+              className="shrink-0 text-foreground-subtle hover:text-foreground disabled:text-foreground-subtlest"
+              onClick={() => {
+                void handleOpenInEditor();
+              }}
+              disabled={!canOpenInEditor}
+              title={
+                selectedEditor
+                  ? intl.formatMessage(
+                      { id: "appHeader.openInEditor" },
+                      { editor: selectedEditor.name },
+                    )
+                  : intl.formatMessage({ id: "chat.changeSummary.openInEditor" })
+              }
+              aria-label={
+                selectedEditor
+                  ? intl.formatMessage(
+                      { id: "appHeader.openInEditor" },
+                      { editor: selectedEditor.name },
+                    )
+                  : intl.formatMessage({ id: "chat.changeSummary.openInEditor" })
+              }
+            >
+              <ExternalLinkIcon className="size-3.5" />
+            </Button>
+          ) : null}
         </div>
       </div>
       <div className="min-h-0 flex-1">

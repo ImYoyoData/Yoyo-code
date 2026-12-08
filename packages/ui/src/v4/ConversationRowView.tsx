@@ -104,6 +104,8 @@ import {
 } from "@/v4/conversationRowContext.js";
 import { toolCallRowToLegacyNode } from "@/v4/toolCallRowAdapter.js";
 import { CodeCommentAttachmentChip } from "@/v4/composer/CodeCommentAttachmentChip.js";
+import { resolveAttachmentPreviewKind } from "@/lib/chatAttachmentMetadata.js";
+import { isAbsoluteFilePath } from "@/lib/path.js";
 import {
   countComposerPromptContexts,
   parseComposerPromptContexts,
@@ -290,6 +292,7 @@ const UserInputAttachmentList = memo(function UserInputAttachmentList({
   sessionId,
   readAttachment,
   readAttachmentRange,
+  onOpenAttachmentPreview,
 }: {
   attachments: readonly AttachmentRef[] | undefined;
   /** 编辑态删除附件后仍保留其在持久 FilePart 列表中的原序号。 */
@@ -302,6 +305,7 @@ const UserInputAttachmentList = memo(function UserInputAttachmentList({
   sessionId?: string;
   readAttachment?: NonNullable<ConversationRowRenderContext["readAttachment"]>;
   readAttachmentRange?: NonNullable<ConversationRowRenderContext["readAttachmentRange"]>;
+  onOpenAttachmentPreview?: ConversationRowRenderContext["onOpenAttachmentPreview"];
 }) {
   const { intl } = useZCodeIntl();
   const [previewIndex, setPreviewIndex] = useState(0);
@@ -640,7 +644,8 @@ const UserInputAttachmentList = memo(function UserInputAttachmentList({
   if (visibleAttachments.length === 0) return null;
   const previewEntries = (attachments ?? []).flatMap((attachment, index) => {
     const isImage = attachment.mime.startsWith("image/");
-    const isVideo = attachment.mime.startsWith("video/");
+    // 有右侧面板时视频在 tab 里打开，gallery 只留图片；没有侧栏时保持图片 + 视频 gallery。
+    const isVideo = !onOpenAttachmentPreview && attachment.mime.startsWith("video/");
     if (!isImage && !isVideo) return [];
     const ref = attachment.previewRef ?? attachment.ref;
     const src = thumbnailUrls.get(ref);
@@ -693,8 +698,17 @@ const UserInputAttachmentList = memo(function UserInputAttachmentList({
     const isUnavailable = failedRefs.has(ref);
     const thumbnailUrl = thumbnailUrls.get(ref) ?? "";
     const previewItemIndex = previewEntries.findIndex((entry) => entry.index === index);
-    // 图片与视频共用当前消息的媒体 gallery；video 首次成为 active item 时再读取。
+    // Bug 原因：普通文本文件（md/json/py 等）过去没有任何打开入口，点击无反应。
+    // 文本类、PDF、视频、Office 在有右侧面板时统一开附件预览 tab。
+    const previewKind = isEditingAttachment
+      ? null
+      : resolveAttachmentPreviewKind({ filename: attachment.fileName, mimeType: attachment.mime });
+    const persistedAttachmentIndex = attachmentIndices?.[index] ?? index;
+    const opensInSidePane = Boolean(onOpenAttachmentPreview && sessionId && previewKind);
+    const anchorRef = attachment.previewRef ?? attachment.ref;
+    // 没有右侧面板时：图片与视频共用当前消息的媒体 gallery；video 首次成为 active item 时再读取。
     const canOpen =
+      opensInSidePane ||
       (isImage && !isUnavailable && previewItemIndex >= 0) ||
       (isVideo && Boolean(sessionId && readAttachment)) ||
       (isPdf && Boolean(sessionId && (readAttachment || readAttachmentRange)));
@@ -729,18 +743,41 @@ const UserInputAttachmentList = memo(function UserInputAttachmentList({
         onOpen={
           canOpen
             ? () =>
-                isPdf
-                  ? void openPdfPreview(attachment, attachmentIndices?.[index] ?? index)
-                  : selectPreviewItem(previewItemIndex)
+                opensInSidePane && sessionId && onOpenAttachmentPreview
+                  ? onOpenAttachmentPreview({
+                      filename: attachment.fileName,
+                      mediaType: attachment.mime,
+                      // 本机零拷贝发送的附件 ref 就是本机路径，预览顶部显示它；上传的附件只显示文件名。
+                      ...(isAbsoluteFilePath(anchorRef) ? { localPath: anchorRef } : {}),
+                      source: {
+                        kind: "sent",
+                        sessionId,
+                        ref: anchorRef,
+                        // 有 entityId 时按稳定 row target 精确读取；否则退回按 ref 匹配。
+                        ...(entityId
+                          ? {
+                              target: { rowId, entityId },
+                              attachmentIndex: persistedAttachmentIndex,
+                            }
+                          : {}),
+                      },
+                    })
+                  : isPdf
+                    ? void openPdfPreview(attachment, persistedAttachmentIndex)
+                    : selectPreviewItem(previewItemIndex)
             : undefined
         }
         openLabel={
           canOpen
-            ? isVideo
-              ? previewVideoOpenLabel
-              : isPdf
-                ? previewPdfOpenLabel
-                : previewOpenLabel
+            ? opensInSidePane
+              ? previewKind === "text"
+                ? intl.formatMessage({ id: "chat.attachments.preview.openText" })
+                : intl.formatMessage({ id: "chat.attachments.preview.openFile" })
+              : isVideo
+                ? previewVideoOpenLabel
+                : isPdf
+                  ? previewPdfOpenLabel
+                  : previewOpenLabel
             : undefined
         }
         title={isUnavailable ? previewUnavailableLabel : undefined}
@@ -1208,6 +1245,7 @@ const UserInputRowView = memo(function UserInputRowView({
                 sessionId={context.sessionId ?? undefined}
                 readAttachment={context.readAttachment}
                 readAttachmentRange={context.readAttachmentRange}
+                onOpenAttachmentPreview={context.onOpenAttachmentPreview}
               />
             </div>
           ) : null}
@@ -1228,6 +1266,7 @@ const UserInputRowView = memo(function UserInputRowView({
                   sessionId={context.sessionId ?? undefined}
                   readAttachment={context.readAttachment}
                   readAttachmentRange={context.readAttachmentRange}
+                  onOpenAttachmentPreview={context.onOpenAttachmentPreview}
                 />
               ) : null}
               <CodeCommentAttachmentChip comments={codeCommentContexts} contentAlign="end" />

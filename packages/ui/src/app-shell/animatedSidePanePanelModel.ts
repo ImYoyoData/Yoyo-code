@@ -11,7 +11,7 @@ export function resolveOpenTabLauncherItemIds({
   developerToolsEnabled,
   hasReviewTab,
   canOpenSelectionSideConversation = false,
-  supportsEmbeddedBrowser = true,
+  supportsEmbeddedBrowser: _supportsEmbeddedBrowser = true,
 }: {
   developerToolsEnabled: boolean;
   hasReviewTab: boolean;
@@ -20,18 +20,17 @@ export function resolveOpenTabLauncherItemIds({
 }): OpenTabLauncherItemId[] {
   const itemIds: OpenTabLauncherItemId[] = [];
 
-  if (canOpenSelectionSideConversation) {
-    itemIds.push("selection-side-conversation");
-  }
+  // 顺序对齐 New Tab 规格：Browser、Terminal、Review、Side conversation、开发者工具。
+  // Browser 在平台不支持时仍显示，由宿主在点击时提示当前环境不支持。
+  itemIds.push("browser");
+  itemIds.push("terminal");
 
   if (!hasReviewTab) {
     itemIds.push("review");
   }
 
-  itemIds.push("terminal");
-
-  if (supportsEmbeddedBrowser) {
-    itemIds.push("browser");
+  if (canOpenSelectionSideConversation) {
+    itemIds.push("selection-side-conversation");
   }
 
   if (developerToolsEnabled) {

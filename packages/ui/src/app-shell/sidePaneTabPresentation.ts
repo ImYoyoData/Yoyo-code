@@ -19,6 +19,8 @@ export interface SidePaneTabPresentationLabels {
   workflowActorTitle: string;
   workflowScriptTitle: string;
   workflowArtifactTitle: string;
+  newTabTitle: string;
+  attachmentPreviewTitle: string;
 }
 
 export function getSidePaneTabSearchHint(tab: WorkspaceSidePaneTab): string {
@@ -66,6 +68,10 @@ export function getSidePaneTabSearchHint(tab: WorkspaceSidePaneTab): string {
   }
   if (tab.type === "terminal" || tab.type === "bash-output")
     return `${tab.title} terminal shell command`;
+  if (tab.type === "new-tab") return "new tab launcher search recent sites files";
+  if (tab.type === "attachment-preview") {
+    return `${tab.filename} ${tab.localPath ?? ""} ${tab.mediaType} attachment preview`;
+  }
   return tab.source.path ?? tab.source.title;
 }
 
@@ -91,6 +97,8 @@ export function getLocalizedSidePaneTabTitle(
       "sidePane.workflowActor": labels.workflowActorTitle,
       "sidePane.workflowScript": labels.workflowScriptTitle,
       "sidePane.workflowArtifact": labels.workflowArtifactTitle,
+      "sidePane.newTab": labels.newTabTitle,
+      "sidePane.attachmentPreview": labels.attachmentPreviewTitle,
     };
     return titleByMessageId[descriptor.id] ?? descriptor.id;
   });
@@ -118,5 +126,7 @@ export function getSidePaneTabTypeLabel(
   if (tab.type === "model-trajectory") return labels.modelTrajectoryTitle;
   if (tab.type === "developer-tools") return labels.developerToolsTitle;
   if (tab.type === "terminal" || tab.type === "bash-output") return labels.terminalTitle;
+  if (tab.type === "new-tab") return labels.newTabTitle;
+  if (tab.type === "attachment-preview") return labels.attachmentPreviewTitle;
   return labels.codeViewerTitle;
 }

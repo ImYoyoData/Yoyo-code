@@ -3,6 +3,9 @@ export interface BrowserReadableStorageLike {
 }
 
 export interface BrowserStorageLike extends BrowserReadableStorageLike {
+  readonly length: number;
+  key(index: number): string | null;
+  removeItem(key: string): void;
   setItem(key: string, value: string): void;
 }
 
@@ -26,9 +29,13 @@ function isBrowserReadableStorageLike(storage: unknown): storage is BrowserReada
 }
 
 function isBrowserStorageLike(storage: unknown): storage is BrowserStorageLike {
+  const candidate = storage as Partial<BrowserStorageLike> | null;
   return (
     isBrowserReadableStorageLike(storage) &&
-    typeof (storage as Partial<BrowserStorageLike>).setItem === "function"
+    typeof candidate?.setItem === "function" &&
+    typeof candidate.removeItem === "function" &&
+    typeof candidate.key === "function" &&
+    typeof candidate.length === "number"
   );
 }
 

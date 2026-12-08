@@ -224,6 +224,8 @@ export function App({
     setBrowserNavigationRequest,
     handleOpenCodeViewer,
     handleOpenCodeViewers,
+    handleOpenNewTab,
+    handleOpenAttachmentPreview,
     handleOpenBrowserUrl,
     handleToggleBrowser,
     handleOpenBrowserTab,
@@ -1257,6 +1259,8 @@ export function App({
         handleToggleSidePane={handleToggleSidePane}
         handleOpenBrowserUrl={handleOpenBrowserUrl}
         handleOpenCodeViewer={handleOpenCodeViewerIfWritable}
+        handleOpenNewTab={handleOpenNewTab}
+        handleOpenAttachmentPreview={handleOpenAttachmentPreview}
         handleAutoOpenAssistantPptx={handleAutoOpenAssistantPptx}
         handleOpenSubagentSession={handleOpenSubagentSession}
         handleOpenBackgroundBash={handleOpenBackgroundBash}

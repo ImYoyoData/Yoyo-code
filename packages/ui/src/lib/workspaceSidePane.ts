@@ -513,6 +513,61 @@ export interface OpenScopedSubagentSideTabRequest extends OpenSubagentSideTabReq
   remoteSessionId?: string;
 }
 
+export interface NewTabSidePaneTab {
+  id: string;
+  type: "new-tab";
+  ownerTaskId?: string | null;
+  workspaceKey: string;
+  openedAt?: number;
+}
+
+/**
+ * 附件预览 tab（docs/ui/attachment-preview-side-pane-spec.md）：右侧文件预览能显示的附件
+ * （文本、PDF、视频、Office/PPTX）在输入框或已发送消息里点击后的落点。
+ *
+ * - 已发送附件只记读取定位（session + ref + row target），字节由 tab 组件经 `attachment/read`
+ *   读取，沿用该会话现有授权。
+ * - 输入框附件在点击时把 `Blob` 交给 tab。side pane 状态只在 renderer 内存，不落盘、不过 IPC，
+ *   所以 tab 可以直接持有 Blob，与输入框附件的 objectUrl 生命周期脱钩。
+ * - 桌面文件选择器加入的附件只有本机路径、没有内容，tab 按本机路径读取。
+ */
+export type AttachmentPreviewSource =
+  | {
+      kind: "sent";
+      sessionId: string;
+      /** previewRef ?? ref，与图片/PDF 预览取法一致。 */
+      ref: string;
+      target?: { rowId: number; entityId: string };
+      attachmentIndex?: number;
+    }
+  | { kind: "composer"; attachmentId: string; blob: Blob }
+  /** 编辑态 session-owned 的 Desktop 本地视频：已授权的 zcode-media URL，不是 Blob。 */
+  | { kind: "composer"; attachmentId: string; url: string }
+  /** 只有本机路径的输入框附件（桌面文件选择器）：经本机 host 的文件服务读取。 */
+  | { kind: "composer"; attachmentId: string; localPath: string };
+
+export interface OpenAttachmentPreviewSideTabRequest {
+  filename: string;
+  mediaType: string;
+  /** 附件的本机路径，只用于预览顶部显示；粘贴等没有路径的附件只显示文件名。 */
+  localPath?: string;
+  source: AttachmentPreviewSource;
+}
+
+export interface OpenScopedAttachmentPreviewSideTabRequest extends OpenAttachmentPreviewSideTabRequest {
+  workspacePath: string;
+  workspaceIdentity?: string;
+  remoteSessionId?: string;
+}
+
+export interface AttachmentPreviewSidePaneTab extends OpenScopedAttachmentPreviewSideTabRequest {
+  id: string;
+  type: "attachment-preview";
+  ownerTaskId?: string | null;
+  openedAt?: number;
+  workspaceKey: string;
+}
+
 export type WorkspaceSidePaneTab =
   | BackgroundBashSidePaneTab
   | BrowserSidePaneTab
@@ -532,7 +587,9 @@ export type WorkspaceSidePaneTab =
   | WorkflowRunDirectorySidePaneTab
   | WorkflowActorSessionSidePaneTab
   | WorkflowWorkspaceSidePaneTab
-  | WorkflowArtifactSidePaneTab;
+  | WorkflowArtifactSidePaneTab
+  | NewTabSidePaneTab
+  | AttachmentPreviewSidePaneTab;
 
 /**
  * Browser/browser-use 的页面与 CDP 生命周期依赖 `<webview>` 持续连接 DOM。
@@ -2223,4 +2280,67 @@ export function openBackgroundBashSidePane(
       openedAt: Date.now(),
     },
   );
+}
+
+/**
+ * 新建一个「新标签页」标签。每次调用生成独立 id；不按 URL 去重（启动器本身没有身份）。
+ * 面板空态与「+」菜单都走这里，保证标签状态只有 workspaceSidePane 一个所有者。
+ */
+export function openNewTabSidePane(
+  current: WorkspaceSidePaneState | null,
+  options: { workspaceKey: string; ownerTaskId?: string | null },
+): WorkspaceSidePaneState {
+  return activateSidePaneTab(current, {
+    id: `new-tab:${createUuid()}`,
+    type: "new-tab",
+    workspaceKey: options.workspaceKey,
+    ownerTaskId: options.ownerTaskId ?? null,
+    openedAt: Date.now(),
+  });
+}
+
+/**
+ * 打开或激活附件预览 tab。身份：已发送附件 = 会话 + ref；输入框附件 = 输入框附件 id。
+ * 同身份再点只激活已打开的 tab（保留原 tab 持有的 Blob 与读取结果），不重复打开。
+ */
+export function openAttachmentPreviewSidePane(
+  current: WorkspaceSidePaneState | null,
+  options: OpenScopedAttachmentPreviewSideTabRequest & {
+    workspaceKey: string;
+    ownerTaskId?: string | null;
+  },
+): WorkspaceSidePaneState {
+  const identity =
+    options.source.kind === "sent"
+      ? ["sent", options.source.sessionId, options.source.ref]
+      : ["composer", options.source.attachmentId];
+  const id = ["attachment-preview", options.workspaceKey, ...identity]
+    .map(encodeSidePaneTabIdPart)
+    .join(":");
+  const existing = current?.tabs.find((tab) => tab.id === id);
+  if (existing) return activateSidePaneTab(current, existing);
+  return activateSidePaneTab(current, {
+    ...options,
+    id,
+    type: "attachment-preview",
+    openedAt: Date.now(),
+  });
+}
+
+/**
+ * 草稿首发升级为正式任务时，把输入框附件预览 tab 迁到新任务，避免面板在首发瞬间收起。
+ * 只迁移 attachment-preview：其他 tab 的归属语义各自有宿主，不能在这里统一改写。
+ */
+export function adoptDraftAttachmentPreviewTabs(
+  current: WorkspaceSidePaneState | null,
+  ownerTaskId: string,
+): WorkspaceSidePaneState | null {
+  if (!current) return current;
+  let changed = false;
+  const tabs = current.tabs.map((tab) => {
+    if (tab.type !== "attachment-preview" || tab.ownerTaskId != null) return tab;
+    changed = true;
+    return { ...tab, ownerTaskId } as WorkspaceSidePaneTab;
+  });
+  return changed ? { ...current, tabs } : current;
 }

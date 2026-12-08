@@ -104,6 +104,8 @@ import {
   isVideoChatComposerAttachment,
   type ChatComposerAttachment,
 } from "@/lib/chatAttachments.js";
+import { resolveAttachmentPreviewKind } from "@/lib/chatAttachmentMetadata.js";
+import type { OpenAttachmentPreviewSideTabRequest } from "@/lib/workspaceSidePane.js";
 import { resolveChatPlaceholderKey } from "@/lib/chatPlaceholder.js";
 import { resolveChatEnterShortcut } from "@/lib/mobileTextInput.js";
 import { appendPromptHistoryEntry } from "@/lib/promptHistory.js";
@@ -135,7 +137,10 @@ import {
 import { isAppleKeyboardPlatform } from "@/lib/keyboardShortcuts.js";
 import { usePrimaryFollowupModifier } from "@/v4/composer/usePrimaryFollowupModifier.js";
 import { consumeV4ComposerDraftWorkspaceTransferRequest } from "@/v4/composer/composerDraftWorkspaceTransfer.js";
-import { useComposerAttachments } from "@/v4/composer/useComposerAttachments.js";
+import {
+  useComposerAttachments,
+  type ComposerAttachmentUploadItem,
+} from "@/v4/composer/useComposerAttachments.js";
 import type { ConversationDropTargetController } from "@/v4/composer/conversationDropTarget.js";
 import { CodeCommentAttachmentChip } from "@/v4/composer/CodeCommentAttachmentChip.js";
 import { removeCodeCommentPreview } from "@/v4/composer/codeCommentPreviewSync.js";
@@ -451,6 +456,8 @@ interface ConversationComposerProps {
   onOpenModelSettings?: () => void;
   onOpenModelUpgrade?: () => void;
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
+  /** 附件预览侧栏入口；缺席时保留图片 gallery / PDF / 视频弹窗（手机壳、只读分享页）。 */
+  onOpenAttachmentPreview?: (request: OpenAttachmentPreviewSideTabRequest) => void;
   /**
    * 是否监听全局「加入对话」事件（workspace file tree / 画板按钮）。
    * 分屏时仅 primary pane 监听，避免一次点击插入两份。
@@ -528,6 +535,7 @@ function ConversationComposerImpl({
   onOpenModelSettings,
   onOpenModelUpgrade,
   onOpenCodeViewer,
+  onOpenAttachmentPreview,
   listenAddToChatEvents = true,
   externalTextInsertRequest = null,
   onExternalTextInsertApplied,
@@ -700,6 +708,37 @@ function ConversationComposerImpl({
   const [pdfAttachmentPreview, setPdfAttachmentPreview] =
     useState<ChatMediaAttachmentPreviewTarget | null>(null);
   const [pdfAttachmentPreviewOpen, setPdfAttachmentPreviewOpen] = useState(false);
+  /**
+   * 输入框附件的侧栏预览入口。只把 Blob / 本机路径 / 已授权 URL 交给 tab，
+   * 不在这里读取内容；图片仍走 gallery，zip 等不可预览类型返回 false。
+   */
+  const openComposerAttachmentInSidePane = useCallback(
+    (attachment: ComposerAttachmentUploadItem): boolean => {
+      if (!onOpenAttachmentPreview) return false;
+      const previewKind = resolveAttachmentPreviewKind(attachment);
+      if (!previewKind) return false;
+      const requestBase = {
+        filename: attachment.filename,
+        mediaType: attachment.mimeType,
+        ...(attachment.localPath ? { localPath: attachment.localPath } : {}),
+      };
+      const source = attachment.localPath
+        ? {
+            kind: "composer" as const,
+            attachmentId: attachment.id,
+            localPath: attachment.localPath,
+          }
+        : attachment.file
+          ? { kind: "composer" as const, attachmentId: attachment.id, blob: attachment.file }
+          : attachment.objectUrl
+            ? { kind: "composer" as const, attachmentId: attachment.id, url: attachment.objectUrl }
+            : null;
+      if (!source) return false;
+      onOpenAttachmentPreview({ ...requestBase, source });
+      return true;
+    },
+    [onOpenAttachmentPreview],
+  );
   const attachmentPreviewTitle = intl.formatMessage({
     id: "chat.attachments.preview.open",
   });
@@ -1718,6 +1757,9 @@ function ConversationComposerImpl({
                 Boolean(attachment.objectUrl) && isImageChatComposerAttachment(attachment);
               const canPreviewVideoAttachment = Boolean(attachment.objectUrl) && isVideoAttachment;
               const canPreviewPdfAttachment = Boolean(attachment.objectUrl) && isPdfAttachment;
+              const sidePanePreviewKind = resolveAttachmentPreviewKind(attachment);
+              const opensInSidePane =
+                Boolean(onOpenAttachmentPreview) && sidePanePreviewKind !== null;
               const fileDisplayDescriptor = resolveFileDisplayDescriptor(
                 attachment.localPath ?? attachment.filename,
               );
@@ -1787,34 +1829,40 @@ function ConversationComposerImpl({
                   // 图片与视频统一按添加顺序进入发送前 gallery，
                   // 保证同一组媒体可以连续导航。
                   onOpen={
-                    canPreviewImageAttachment || canPreviewVideoAttachment
-                      ? () => {
-                          const previewIndex = composerMediaPreviewItems.findIndex(
-                            (item) => item.src === attachment.objectUrl,
-                          );
-                          if (previewIndex < 0) return;
-                          setAttachmentPreviewIndex(previewIndex);
-                          setAttachmentPreviewOpen(true);
-                        }
-                      : canPreviewPdfAttachment
+                    opensInSidePane
+                      ? () => void openComposerAttachmentInSidePane(attachment)
+                      : canPreviewImageAttachment || canPreviewVideoAttachment
                         ? () => {
-                            setPdfAttachmentPreview({
-                              filename: attachment.filename,
-                              mediaType: "application/pdf",
-                              url: attachment.objectUrl,
-                            });
-                            setPdfAttachmentPreviewOpen(true);
+                            const previewIndex = composerMediaPreviewItems.findIndex(
+                              (item) => item.src === attachment.objectUrl,
+                            );
+                            if (previewIndex < 0) return;
+                            setAttachmentPreviewIndex(previewIndex);
+                            setAttachmentPreviewOpen(true);
                           }
-                        : undefined
+                        : canPreviewPdfAttachment
+                          ? () => {
+                              setPdfAttachmentPreview({
+                                filename: attachment.filename,
+                                mediaType: "application/pdf",
+                                url: attachment.objectUrl,
+                              });
+                              setPdfAttachmentPreviewOpen(true);
+                            }
+                          : undefined
                   }
                   openLabel={
-                    canPreviewVideoAttachment
-                      ? videoAttachmentPreviewTitle
-                      : canPreviewImageAttachment
-                        ? attachmentPreviewTitle
-                        : canPreviewPdfAttachment
-                          ? intl.formatMessage({ id: "chat.attachments.preview.openPdf" })
-                          : undefined
+                    opensInSidePane
+                      ? sidePanePreviewKind === "text"
+                        ? intl.formatMessage({ id: "chat.attachments.preview.openText" })
+                        : intl.formatMessage({ id: "chat.attachments.preview.openFile" })
+                      : canPreviewVideoAttachment
+                        ? videoAttachmentPreviewTitle
+                        : canPreviewImageAttachment
+                          ? attachmentPreviewTitle
+                          : canPreviewPdfAttachment
+                            ? intl.formatMessage({ id: "chat.attachments.preview.openPdf" })
+                            : undefined
                   }
                 >
                   <div
