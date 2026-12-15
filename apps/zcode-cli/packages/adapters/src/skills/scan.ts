@@ -34,6 +34,11 @@ interface ScanSkillFilesOptions {
    * 链接即拒绝逃逸，无需 realpath 判定指向。
    */
   followSymbolicLinks?: boolean;
+  /**
+   * 单个直接子条目的 SKILL.md 探测抛出时的回调，参数是条目路径与抛出的值（EACCES、ENOTDIR 等）。
+   * 传了它，该条目被跳过，同根其他条目照常扫描。不传则原样抛出，整个根失败。
+   */
+  onEntryError?: (path: string, error: unknown) => void;
 }
 
 /**
@@ -68,7 +73,17 @@ export async function scanSkillFilesUnderRoot(
     // 不是技能目录，拼出来的路径不存在；parseSkill 本会静默跳过，但计数与
     // 组件枚举都消费该结果，不校验会把「不存在的技能」算进来。
     const candidate = join(rootPath, entry.name, SKILL_FILE_NAME);
-    if (await isLoadableSkillFile(candidate, followSymlinks)) files.push(candidate);
+    let loadable: boolean;
+    try {
+      loadable = await isLoadableSkillFile(candidate, followSymlinks);
+    } catch (error) {
+      // 没有传回调的调用方靠这里的抛出区分「读不了」与「不存在」，必须原样抛出（见文件头的错误契约）。
+      // 修复前（上游 4.2.0）：用户技能根下有一个读不出来的条目，整个根返回空，同根其他技能全部不可用。
+      if (!options.onEntryError) throw error;
+      options.onEntryError(join(rootPath, entry.name), error);
+      continue;
+    }
+    if (loadable) files.push(candidate);
   }
   return files;
 }
