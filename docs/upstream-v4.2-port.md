@@ -3,6 +3,9 @@
 本文件记录从上游 `zai-org/ZCode` 4.2.0 同步到本仓库的范围、取舍与状态。
 产品契约（无账号、无云订阅、数据目录改名）以 [yoyo-code-fork-spec.md](./yoyo-code-fork-spec.md) 为准。
 
+> 第二轮修复（文件锁、git 快照加固、memory 权限、`uniq`、PDF 页数上限、workflow 授权、
+> 主题、打开方式菜单等）见 [upstream-v4.2-fixes-port.md](./upstream-v4.2-fixes-port.md)。
+
 | 项目     | 值                                                                                                           |
 | -------- | ------------------------------------------------------------------------------------------------------------ |
 | 参考上游 | [`82a618d4`](https://github.com/zai-org/ZCode/commit/82a618d43999f50b22115cfba5d602ec2c6b9e8b)（v4.2.0）     |
