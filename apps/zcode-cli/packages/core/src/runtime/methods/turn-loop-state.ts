@@ -104,6 +104,13 @@ export interface RegularTurnLoopState {
   reactiveCompactAttemptedInCurrentModelStep: boolean;
   repeatedToolCallSignature?: string;
   repeatedToolCallStreakCount: number;
+  /**
+   * 最近 10 个已结算工具批次的「调用 + 结果」比较键（上游 4.2.0 model-anomaly-fallbacks.md §4.3）；
+   * 新的用户输入进入当前 turn 时随 repeated streak 一起清空。
+   */
+  repeatedToolResultHistory?: string[][];
+  /** 已经为之提醒过的比较键；同一个键继续重复不再重复提醒。 */
+  repeatedToolResultWarnedKeys?: string[];
   pendingStreamRecoveryRequest?: PendingStreamRecoveryRequest;
   stopHookContinuationCount: number;
   /** 最终成功 product turn 的 raw transcript 起点；只有确认不再 continue 时才赋值。 */
