@@ -116,6 +116,11 @@ Release **v3.26.0** (2026-12-15)
   - _中文：_
     - 新增 4.2.0 修复移植明细和可直接交给另一个项目的交接清单。
 
+
+---
+
+提交对照 / Full diff: https://github.com/ImYoyoData/Yoyo-code/compare/v3.25.0...v3.26.0
+
 ## v3.25.0 — 2026-12-08
 
 ## 中文
@@ -126,7 +131,6 @@ Release **v3.26.0** (2026-12-15)
 
 - 移植 4.2.0 新标签页启动器与附件预览侧栏
 
-
 ## English
 
 Release **v3.25.0** (2026-12-08)
@@ -134,7 +138,6 @@ Release **v3.25.0** (2026-12-08)
 ### Features
 
 - 移植 4.2.0 新标签页启动器与附件预览侧栏
-
 
 ---
 
@@ -156,7 +159,6 @@ Release **v3.25.0** (2026-12-08)
 
 - 补上上游与本仓库的地址，便于其他 Agent 直接检索对照
 
-
 ## English
 
 Release **v3.24.3** (2026-12-06)
@@ -164,7 +166,6 @@ Release **v3.24.3** (2026-12-06)
 ### Documentation
 
 - 补上上游与本仓库的地址，便于其他 Agent 直接检索对照
-
 
 ---
 
@@ -186,7 +187,6 @@ Release **v3.24.3** (2026-12-06)
 
 - 新增 4.0 移植清单（新增功能 / 修复问题 / 未移植）
 
-
 ## English
 
 Release **v3.24.2** (2026-12-06)
@@ -194,7 +194,6 @@ Release **v3.24.2** (2026-12-06)
 ### Documentation
 
 - 新增 4.0 移植清单（新增功能 / 修复问题 / 未移植）
-
 
 ---
 
@@ -216,7 +215,6 @@ Release **v3.24.2** (2026-12-06)
 
 - 收口本轮移植，记录剩余子系统的依赖顺序
 
-
 ## English
 
 Release **v3.24.1** (2026-12-06)
@@ -224,7 +222,6 @@ Release **v3.24.1** (2026-12-06)
 ### Documentation
 
 - 收口本轮移植，记录剩余子系统的依赖顺序
-
 
 ---
 
@@ -261,7 +258,6 @@ Release **v3.24.1** (2026-12-06)
 - 汇总 22 批移植成果、11 条已修缺陷与剩余子系统依赖链
 - 补齐第 15-17 批（blockIndex、图片预览编辑器）
 
-
 ## English
 
 Release **v3.24.0** (2026-12-06)
@@ -284,7 +280,6 @@ Release **v3.24.0** (2026-12-06)
 
 - 汇总 22 批移植成果、11 条已修缺陷与剩余子系统依赖链
 - 补齐第 15-17 批（blockIndex、图片预览编辑器）
-
 
 ---
 
@@ -331,7 +326,6 @@ Release **v3.24.0** (2026-12-06)
 - 补充第 2、3 批（供应商导航、子代理活跃项）与 stopControl 待办
 - 记录上游 4.0 第一批移植（来源、功能、文件、进度与取舍）
 
-
 ## English
 
 Release **v3.23.0** (2026-12-06)
@@ -365,7 +359,6 @@ Release **v3.23.0** (2026-12-06)
 - 补充第 2、3 批（供应商导航、子代理活跃项）与 stopControl 待办
 - 记录上游 4.0 第一批移植（来源、功能、文件、进度与取舍）
 
-
 ---
 
 20 条提交只写了单一语言，因此只显示原文。在提交信息正文里加 `EN:` / `ZH:` 行即可同时生成两种语言。
@@ -388,7 +381,6 @@ Release **v3.23.0** (2026-12-06)
   - _EN:_
     - Add a skip_macos workflow_dispatch input and relax finalize's job condition
 
-
 ## English
 
 Release **v3.22.2** (2026-12-02)
@@ -398,7 +390,6 @@ Release **v3.22.2** (2026-12-02)
 - Add a skip_macos workflow_dispatch input and relax finalize's job condition
   - _中文：_
     - 支持 workflow_dispatch 跳过 macOS，只发布 Windows
-
 
 ---
 
@@ -416,7 +407,6 @@ Release **v3.22.2** (2026-12-02)
   - _EN:_
     - Extract Windows zip archives with the built-in bsdtar instead of PowerShell
 
-
 ## English
 
 Release **v3.22.1** (2026-12-02)
@@ -426,7 +416,6 @@ Release **v3.22.1** (2026-12-02)
 - Extract Windows zip archives with the built-in bsdtar instead of PowerShell
   - _中文：_
     - Windows zip 解压改用系统 bsdtar，修复 PS7 下发布构建失败
-
 
 ---
 
@@ -526,7 +515,6 @@ Release **v3.22.1** (2026-12-02)
 
 - 冷恢复测试删临时目录前等待后台 resume 落定
 
-
 ## English
 
 Release **v3.22.0** (2026-12-02)
@@ -619,7 +607,6 @@ Release **v3.22.0** (2026-12-02)
 
 - 冷恢复测试删临时目录前等待后台 resume 落定
 
-
 ---
 
 1 条提交只写了单一语言，因此只显示原文。在提交信息正文里加 `EN:` / `ZH:` 行即可同时生成两种语言。
@@ -648,7 +635,6 @@ Release **v3.22.0** (2026-12-02)
   - _EN:_
     - Fix "clear chat history" always failing. The pin check counted the running command itself as a concurrent writer, so live sessions were always reported busy, and cold sessions were rejected as not found.
 
-
 ## English
 
 Release **v3.21.0** (2026-11-04)
@@ -664,7 +650,6 @@ Release **v3.21.0** (2026-11-04)
 - Fix "clear chat history" always failing. The pin check counted the running command itself as a concurrent writer, so live sessions were always reported busy, and cold sessions were rejected as not found.
   - _中文：_
     - 修复清空会话记录必然失败：pinned 检查把正在执行的命令自身当作并发写入，活会话恒判忙，冷会话则被拒为 sessionNotFound。
-
 
 ---
 
