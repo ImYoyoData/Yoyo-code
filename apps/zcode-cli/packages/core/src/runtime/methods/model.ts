@@ -6,6 +6,7 @@ import {
   finalizeSuspiciousEmptyModelResult,
   isContextExceededFinishReason,
   isSuspiciousEmptyModelResult,
+  isPdfPageLimitReference,
   logModelRequestMediaSummary,
   logMediaBudgetProjection,
   logMediaCapabilityProjection,
@@ -49,6 +50,10 @@ export async function runModelTextRequest(
   const mediaPathMessages = await projectMessagesWithMediaAttachmentPaths(
     options.messages,
     this.artifactStore,
+    {
+      // 超限 PDF 的路径写在它自己的引用文字里，不再追加路径行。
+      omitPathTextFor: (block) => isPdfPageLimitReference(block, model.properties.inputFormat),
+    },
   );
   const capabilityProjection = projectMessagesForInputFormat(
     mediaPathMessages,

@@ -1203,6 +1203,8 @@ async function drainPendingInputUnlocked(
       artifactStore: this.artifactStore,
       fileSystemPort: this.fileSystemPort,
       imageProcessorPort: this.imageProcessorPort,
+      logger: this.logger,
+      pdfDocumentPort: this.pdfDocumentPort,
       sessionId: this.sessionId,
       traceContext: drainTraceContext,
       turnId: options.activeTurn.turnId,

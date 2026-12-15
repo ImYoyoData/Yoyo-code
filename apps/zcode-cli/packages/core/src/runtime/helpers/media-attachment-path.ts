@@ -11,6 +11,10 @@ type PathProjectableMediaBlock =
 export async function projectMessagesWithMediaAttachmentPaths(
   messages: ModelInputMessage[],
   artifactStore: ToolArtifactStorePort | undefined,
+  options: {
+    /** 返回 true 时不追加该块的路径说明行（超限 PDF 的路径写在引用文字里）。 */
+    omitPathTextFor?: (block: ModelMessageContentBlock) => boolean;
+  } = {},
 ): Promise<ModelInputMessage[]> {
   let changed = false;
   const projected = await Promise.all(
@@ -40,10 +44,12 @@ export async function projectMessagesWithMediaAttachmentPaths(
         };
       });
       content.push(
-        ...[...pathByBlock.entries()].map(([block, path]) => ({
-          type: "text" as const,
-          text: mediaSourceText(block.type, path),
-        })),
+        ...[...pathByBlock.entries()]
+          .filter(([block]) => !options.omitPathTextFor?.(block))
+          .map(([block, path]) => ({
+            type: "text" as const,
+            text: mediaSourceText(block.type, path),
+          })),
       );
       return {
         ...message,

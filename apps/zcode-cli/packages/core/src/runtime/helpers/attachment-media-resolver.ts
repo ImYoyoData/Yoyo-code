@@ -4,6 +4,8 @@ import type {
   FilePartSource,
   FileSystemPort,
   ImageProcessorPort,
+  Logger,
+  PdfDocumentPort,
   SessionId,
   ToolArtifactStorePort,
   TraceContext,
@@ -16,7 +18,12 @@ import { persistAttachmentDataUrl } from "./attachment-artifacts.js";
 import { resolvedPlaceholderAttachment } from "./attachment-placeholder.js";
 import { inferImageMimeFromPath, prepareImageDataUrl } from "./attachment-image.js";
 import { inferVideoMimeFromPath, parseInlineVideoDataUrl } from "./attachment-video.js";
-import { isPdfBytes, parseInlinePdfDataUrl, PDF_INPUT_MAX_BYTES } from "./attachment-pdf.js";
+import {
+  isPdfBytes,
+  parseInlinePdfDataUrl,
+  PDF_INPUT_MAX_BYTES,
+  readPdfAttachmentPageCount,
+} from "./attachment-pdf.js";
 import { resolvedPathReferenceAttachment } from "./attachment-path-reference.js";
 
 interface InlineMediaResolverOptions {
@@ -24,6 +31,8 @@ interface InlineMediaResolverOptions {
   artifactStore?: ToolArtifactStorePort;
   existingArtifactUri?: string;
   imageProcessorPort?: ImageProcessorPort;
+  logger?: Logger;
+  pdfDocumentPort?: PdfDocumentPort;
   sessionId?: SessionId;
   traceContext: TraceContext;
   turnId?: TurnId;
@@ -126,6 +135,20 @@ export async function resolveInlineMediaAttachment(
       traceContext: options.traceContext,
       turnId: options.turnId,
     });
+    const artifactUri = resource.metadata.artifactUri;
+    const pageCount = artifactUri
+      ? await readPdfAttachmentPageCount(
+          { kind: "artifact", uri: artifactUri },
+          {
+            abortSignal: options.abortSignal,
+            artifactStore: options.artifactStore,
+            attachmentIndex: index,
+            logger: options.logger,
+            pdfDocumentPort: options.pdfDocumentPort,
+            traceContext: options.traceContext,
+          },
+        )
+      : undefined;
     return {
       contentBlock: {
         type: "file",
@@ -137,7 +160,8 @@ export async function resolveInlineMediaAttachment(
           kind: "inline",
           mimeType: pdfData.mediaType,
           placeholder,
-          ...(resource.metadata.artifactUri ? { uri: resource.metadata.artifactUri } : {}),
+          ...(artifactUri ? { uri: artifactUri } : {}),
+          ...(pageCount === undefined ? {} : { pageCount }),
         },
       },
       filename: attachment.filename,
@@ -308,6 +332,17 @@ async function resolveLocalPdfAttachment(
     traceContext: options.traceContext,
     turnId: options.turnId,
   });
+  const pageCount = await readPdfAttachmentPageCount(
+    { kind: "local_path", filePath: absolutePath },
+    {
+      abortSignal: options.abortSignal,
+      artifactStore: options.artifactStore,
+      attachmentIndex: context.index,
+      logger: options.logger,
+      pdfDocumentPort: options.pdfDocumentPort,
+      traceContext: options.traceContext,
+    },
+  );
   return {
     contentBlock: {
       type: "file",
@@ -323,6 +358,7 @@ async function resolveLocalPdfAttachment(
         sizeBytes: read.sizeBytes,
         sha256: read.revision?.hash,
         ...(resource.metadata.artifactUri ? { uri: resource.metadata.artifactUri } : {}),
+        ...(pageCount === undefined ? {} : { pageCount }),
       },
     },
     filename,

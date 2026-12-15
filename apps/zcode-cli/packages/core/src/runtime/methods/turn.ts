@@ -428,6 +428,8 @@ export async function executeTurnCommand(
           artifactStore: this.artifactStore,
           fileSystemPort: this.fileSystemPort,
           imageProcessorPort: this.imageProcessorPort,
+          logger: this.logger,
+          pdfDocumentPort: this.pdfDocumentPort,
           sessionId: this.sessionId,
           traceContext: turnTraceContext,
           turnId,

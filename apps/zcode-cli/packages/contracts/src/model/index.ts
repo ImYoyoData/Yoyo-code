@@ -345,6 +345,8 @@ export interface AttachmentRef {
   mimeType?: string;
   sizeBytes?: number;
   sha256?: string;
+  /** PDF 的页数；只有用户附件 PDF 块带有，缺失表示未知。 */
+  pageCount?: number;
   placeholder?: string;
 }
 
@@ -885,6 +887,7 @@ const attachmentRefJsonSchema = {
     mimeType: { type: "string" },
     sizeBytes: { type: "number" },
     sha256: { type: "string" },
+    pageCount: { type: "integer", minimum: 1 },
     placeholder: { type: "string" },
   },
 } satisfies JsonSchema;
