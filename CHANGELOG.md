@@ -3,6 +3,119 @@
 本文件由 `scripts/release/prepare-release.mjs` 自动维护：每次发布在标题下方插入一条双语条目。
 This file is maintained by the release workflow; each release prepends a bilingual entry.
 
+## v3.26.0 — 2026-12-15
+
+## 中文
+
+版本 **v3.26.0**（2026-12-15）
+
+### 新功能
+
+- 解析附件时取一次 PDF 页数并随附件保存；超过 10 页且模型可按页读取时换成 Read 分页引用文字，不再整份发送。
+  - _EN:_
+    - Read PDF page counts once, persist them on the attachment source, and replace PDFs over ten pages with a page-range Read reference when the model can read pages.
+- 最近十个已结算工具批次内相同调用拿到相同结果时提醒模型一次，轮询类工具豁免。
+  - _EN:_
+    - Detect the same call returning the same result within the last ten settled tool batches and inject one reminder, with polling tools exempted.
+
+### 问题修复
+
+- 按工作区与路径缓存关联应用、按文件类型预留占位行，并吞掉布局变化后落在移动项上的指针点击，避免打开方式菜单误点。
+  - _EN:_
+    - Cache associated applications per workspace and path, reserve slots by file type, and swallow pointer clicks on items that moved during layout changes.
+- 订阅根节点已应用的主题 class，系统外观切换时 memo 内容会跟着更新，不再停在旧配色。
+  - _EN:_
+    - Subscribe to the applied root theme class so memoized content updates when the OS appearance changes under the system theme.
+- 引擎在落 journal 和派发之前核验 world.run 命令集，未声明命令以 UndeclaredWorldRun 失败，堵住绕过 lowering 的宿主管道。
+  - _EN:_
+    - The engine now rejects world.run requests outside the compiled command set before journaling or dispatch, failing the run with UndeclaredWorldRun.
+- uniq 改用安全参数表，拒绝第二个位置参数输出文件、未知选项和未引用通配符，避免 Build 免审批写盘。
+  - _EN:_
+    - uniq now uses a safe flag table and rejects a second positional output file, unknown options, and unquoted glob expansions.
+- 前台写 memory 统一走 build/plan 权限判定；hook 改写到 memory 目录仍会重新确认，堵住零弹窗改写 MEMORY.md。
+  - _EN:_
+    - Foreground Write/Edit into memory now follows normal build/plan permission checks; hook rewrites into memory still require confirmation.
+- 单个读不出的用户技能条目不再清空整个技能根；超长 description 截断后继续加载，不再丢弃整个技能。
+  - _EN:_
+    - A single unreadable user skill entry no longer empties the whole root, and over-long descriptions are truncated instead of dropping the skill.
+- 识别 OpenCode Go 的 /inference/go/ 入口并发送会话头，避免 MissingSessionID。
+  - _EN:_
+    - Send the OpenCode session header for /inference/go/ paths, which otherwise return MissingSessionID.
+- 保留空或格式错误 API Key 的 runtime 归因，不再误重建为供应商业务错误。
+  - _EN:_
+    - Preserve runtime attribution for empty or malformed API keys and stop rebuilding them as provider business errors.
+- 日志脱敏保留模型用量与预算计数键，真正凭据键仍删除。
+  - _EN:_
+    - Keep model usage and budget counter keys in logs while still redacting real credential keys.
+- 自动 git 从 PATH 取绝对路径、丢弃继承的 GIT_* 选择变量、关闭 fsmonitor/hooks/filter driver，探测不确定时 fail-closed。
+  - _EN:_
+    - Resolve git from PATH, drop inherited GIT_* selection variables, disable fsmonitor/hooks/filter drivers, and fail closed when filter probing is inconclusive.
+- Windows 建锁目录遇到 EPERM/EACCES 时按锁竞争等待，避免 delete-pending 让整轮模型请求失败。
+  - _EN:_
+    - Treat Windows EPERM/EACCES while creating the lock directory as lock contention, so a delete-pending lock no longer fails a model turn.
+
+### 文档
+
+- 新增 4.2.0 修复移植明细和可直接交给另一个项目的交接清单。
+  - _EN:_
+    - Add a detailed port record and a standalone handoff checklist for another project.
+
+
+## English
+
+Release **v3.26.0** (2026-12-15)
+
+### Features
+
+- Read PDF page counts once, persist them on the attachment source, and replace PDFs over ten pages with a page-range Read reference when the model can read pages.
+  - _中文：_
+    - 解析附件时取一次 PDF 页数并随附件保存；超过 10 页且模型可按页读取时换成 Read 分页引用文字，不再整份发送。
+- Detect the same call returning the same result within the last ten settled tool batches and inject one reminder, with polling tools exempted.
+  - _中文：_
+    - 最近十个已结算工具批次内相同调用拿到相同结果时提醒模型一次，轮询类工具豁免。
+
+### Fixes
+
+- Cache associated applications per workspace and path, reserve slots by file type, and swallow pointer clicks on items that moved during layout changes.
+  - _中文：_
+    - 按工作区与路径缓存关联应用、按文件类型预留占位行，并吞掉布局变化后落在移动项上的指针点击，避免打开方式菜单误点。
+- Subscribe to the applied root theme class so memoized content updates when the OS appearance changes under the system theme.
+  - _中文：_
+    - 订阅根节点已应用的主题 class，系统外观切换时 memo 内容会跟着更新，不再停在旧配色。
+- The engine now rejects world.run requests outside the compiled command set before journaling or dispatch, failing the run with UndeclaredWorldRun.
+  - _中文：_
+    - 引擎在落 journal 和派发之前核验 world.run 命令集，未声明命令以 UndeclaredWorldRun 失败，堵住绕过 lowering 的宿主管道。
+- uniq now uses a safe flag table and rejects a second positional output file, unknown options, and unquoted glob expansions.
+  - _中文：_
+    - uniq 改用安全参数表，拒绝第二个位置参数输出文件、未知选项和未引用通配符，避免 Build 免审批写盘。
+- Foreground Write/Edit into memory now follows normal build/plan permission checks; hook rewrites into memory still require confirmation.
+  - _中文：_
+    - 前台写 memory 统一走 build/plan 权限判定；hook 改写到 memory 目录仍会重新确认，堵住零弹窗改写 MEMORY.md。
+- A single unreadable user skill entry no longer empties the whole root, and over-long descriptions are truncated instead of dropping the skill.
+  - _中文：_
+    - 单个读不出的用户技能条目不再清空整个技能根；超长 description 截断后继续加载，不再丢弃整个技能。
+- Send the OpenCode session header for /inference/go/ paths, which otherwise return MissingSessionID.
+  - _中文：_
+    - 识别 OpenCode Go 的 /inference/go/ 入口并发送会话头，避免 MissingSessionID。
+- Preserve runtime attribution for empty or malformed API keys and stop rebuilding them as provider business errors.
+  - _中文：_
+    - 保留空或格式错误 API Key 的 runtime 归因，不再误重建为供应商业务错误。
+- Keep model usage and budget counter keys in logs while still redacting real credential keys.
+  - _中文：_
+    - 日志脱敏保留模型用量与预算计数键，真正凭据键仍删除。
+- Resolve git from PATH, drop inherited GIT_* selection variables, disable fsmonitor/hooks/filter drivers, and fail closed when filter probing is inconclusive.
+  - _中文：_
+    - 自动 git 从 PATH 取绝对路径、丢弃继承的 GIT_* 选择变量、关闭 fsmonitor/hooks/filter driver，探测不确定时 fail-closed。
+- Treat Windows EPERM/EACCES while creating the lock directory as lock contention, so a delete-pending lock no longer fails a model turn.
+  - _中文：_
+    - Windows 建锁目录遇到 EPERM/EACCES 时按锁竞争等待，避免 delete-pending 让整轮模型请求失败。
+
+### Documentation
+
+- Add a detailed port record and a standalone handoff checklist for another project.
+  - _中文：_
+    - 新增 4.2.0 修复移植明细和可直接交给另一个项目的交接清单。
+
 ## v3.25.0 — 2026-12-08
 
 ## 中文
