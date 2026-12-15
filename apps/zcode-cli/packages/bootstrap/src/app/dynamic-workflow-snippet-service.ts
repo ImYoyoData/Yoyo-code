@@ -128,6 +128,7 @@ export function createDynamicWorkflowSnippetService(
 
       const settlement = await runWorkflowScript({
         askSpecs,
+        worldRunCommands: new Set(worldRun.commands),
         caps: caps(),
         ...(childSpawn === undefined ? {} : { childSpawn }),
         cwd: request.cwd,

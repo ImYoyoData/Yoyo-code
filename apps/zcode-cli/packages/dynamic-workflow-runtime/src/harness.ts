@@ -80,6 +80,11 @@ export interface RunWorkflowOptions {
   caps: Caps;
   /** 每 ask 站点的静态规格。**必须覆盖脚本里的每个 ask 站点**——引擎把缺席当接线错误硬失败。 */
   askSpecs: ReadonlyMap<string, AskSpec>;
+  /**
+   * 脚本声明的 world.run 命令集（`collectWorldRunCommands().commands`）；verbatim 转交
+   * `EngineConfig.worldRunCommands`。缺席即空集：这次启动一条 world.run 也跑不了。
+   */
+  worldRunCommands?: ReadonlySet<string>;
   /** 注入的 schema 校验器（引擎不 import schema 实现）。 */
   validate: ValidateFn;
   /** 外部取消信号：中止在飞 ask 并 kill 子进程，run 结算 cancelled。 */
@@ -198,6 +203,9 @@ export async function runWorkflowScript(options: RunWorkflowOptions): Promise<Ru
     caps: options.caps,
     askSpecs: options.askSpecs,
     validate: options.validate,
+    ...(options.worldRunCommands === undefined
+      ? {}
+      : { worldRunCommands: options.worldRunCommands }),
     // 元数据 verbatim 转交，缺省保持缺席（不落成 undefined 键）。cwd 与子进程实际使用的
     // 是同一个值，所以这里也记 process.cwd() 的兜底——落库的 cwd 就是 run 真正跑的目录。
     ...(options.scriptText === undefined ? {} : { scriptText: options.scriptText }),

@@ -72,6 +72,8 @@ export interface EngineState {
   record(event: RunEvent): void;
   /** 站点序号的唯一铸造点。 */
   nextOrdinal(siteId: string): number;
+  /** 脚本声明的 world.run 命令集；`readWorld` 在派发前核验。 */
+  worldRunCommands(): ReadonlySet<string>;
 
   /** 本 run 已发布的报告条数（REPORT_CAPS.maxItemsPerRun 的计数器，跨 resume 连续）。 */
   reportCount(): number;

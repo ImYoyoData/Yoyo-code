@@ -294,6 +294,7 @@ export function launchDynamicWorkflowRun(
 
   return runWorkflowScript({
     askSpecs: compiled.askSpecs,
+    worldRunCommands: compiled.declaredRunCommands,
     caps,
     // SEA 下必须换 spawn 策略，非 SEA 一律不传。
     ...(childSpawn === undefined ? {} : { childSpawn }),

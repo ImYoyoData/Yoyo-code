@@ -65,6 +65,11 @@ export interface EngineConfig {
    * （MissingAskSpec）。untyped 站点要显式记为 `{ typed: false }`。
    */
   askSpecs: ReadonlyMap<string, AskSpec>;
+  /**
+   * 脚本声明的 world.run 命令集（`collectWorldRunCommands().commands`）。引擎在派发前复验；
+   * 缺席即空集（fail-closed），手喂 lowered 体的调用方必须显式传入。
+   */
+  worldRunCommands?: ReadonlySet<string>;
   /** 注入的 schema 校验器（核心不 import schema 实现）。 */
   validate: ValidateFn;
   /** run 元数据（落 dwf_run，仅在本次 createRun 时写入；resume 时不覆写记录）。 */
@@ -139,6 +144,8 @@ export class WorkflowEngine implements WorkflowHostApi, WorkflowReportSink {
   private readonly journal: JournalStorePort;
   private readonly caps: Caps;
   private readonly askSpecs: ReadonlyMap<string, AskSpec>;
+  /** 脚本声明的 world.run 命令集，`readWorld` 准入 `run` 之前查它。 */
+  private readonly worldRunCommands: ReadonlySet<string>;
   private readonly validate: ValidateFn;
   private readonly scheduler: AskScheduler;
 
@@ -212,6 +219,7 @@ export class WorkflowEngine implements WorkflowHostApi, WorkflowReportSink {
     this.journal = config.driver.journal;
     this.caps = config.caps;
     this.askSpecs = config.askSpecs;
+    this.worldRunCommands = config.worldRunCommands ?? new Set();
     this.validate = config.validate;
     this.importedCache = config.importedCache;
     this.importedWorld = new ImportedWorldQueue(config.importedCache?.world ?? new Map());
@@ -234,6 +242,7 @@ export class WorkflowEngine implements WorkflowHostApi, WorkflowReportSink {
       failRun: (error) => this.failRun(error),
       record: (event) => this.record(event),
       nextOrdinal: (siteId) => this.nextOrdinal(siteId),
+      worldRunCommands: () => this.worldRunCommands,
       reportCount: () => this.reportCount,
       countReport: () => {
         this.reportCount++;
