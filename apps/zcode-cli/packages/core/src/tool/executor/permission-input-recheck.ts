@@ -6,9 +6,9 @@ import {
   type TraceContext,
 } from "@zcode/contracts";
 
+import { resolveContainedMemoryFilePath } from "../../memory/memory-file-path.js";
 import type { PermissionDecisionResult, PermissionContext } from "../../permission/service.js";
 import type { ExecutableToolCall, ToolEntry } from "../types.js";
-import { applyMemoryFilePermission, targetsMemoryFile } from "./memory-file-permission.js";
 import {
   resolveRuntimePermissionCapability,
   resolveRuntimePermissionContext,
@@ -47,20 +47,14 @@ export async function recheckPermissionHookModifiedInput(input: {
     input.modifiedInput,
     runtimePermissionContext,
   );
-  let decision = input.deps.permissionService.checkPermission(
+  // 修复原因（上游 4.2.0）：移除对 memory 目录的按路径自动放行，但保留下方 targetsMemoryFile 重判，
+  // 防止 PermissionRequest hook 把普通写操作通过 updatedInput 改写进 memory 目录后绕过确认。
+  const decision = input.deps.permissionService.checkPermission(
     permissionContext,
     resolveRuntimePermissionCapability(input.entry, input.modifiedInput, runtimePermissionContext),
     input.projectRules,
     rulePolicy,
   );
-  decision = applyMemoryFilePermission({
-    decision,
-    executionInput: input.modifiedInput,
-    memoryRoot: input.deps.getMemoryRoot?.(),
-    toolName: input.toolCall.name,
-    workingDirectory: input.deps.getWorkingDirectory(),
-    workspaceRoot: input.deps.getWorkspaceRoot(),
-  });
 
   if (decision.decision === "deny") {
     return {
@@ -108,4 +102,27 @@ export async function recheckPermissionHookModifiedInput(input: {
     },
   );
   return { brokerResult, permissionDecision: decision };
+}
+
+function targetsMemoryFile(input: {
+  executionInput: unknown;
+  memoryRoot?: string;
+  toolName: string;
+  workingDirectory: string;
+  workspaceRoot: string;
+}): boolean {
+  if (input.toolName !== "Write" && input.toolName !== "Edit") return false;
+  if (!input.memoryRoot || !input.executionInput || typeof input.executionInput !== "object") {
+    return false;
+  }
+  const filePath = (input.executionInput as Record<string, unknown>).file_path;
+  if (typeof filePath !== "string" || filePath.length === 0) return false;
+  return (
+    resolveContainedMemoryFilePath({
+      filePath,
+      rootDir: input.memoryRoot,
+      workingDirectory: input.workingDirectory,
+      workspaceRoot: input.workspaceRoot,
+    }) !== undefined
+  );
 }
