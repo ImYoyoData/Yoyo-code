@@ -4,7 +4,7 @@ import {
   READONLY_COMMAND_POLICIES,
   READONLY_MULTIWORD_COMMAND_POLICIES,
 } from "./bash-readonly-policy-commands.js";
-import { isSedInPlaceOption } from "./bash-readonly-policy-callbacks.js";
+import { isSedInPlaceOption, uniqCommandIsDangerous } from "./bash-readonly-policy-callbacks.js";
 import {
   evaluateDirectReadonlyArgv,
   isFindWriteOption,
@@ -32,6 +32,9 @@ export function evaluateBashReadonlyPolicy(
   if (argv.length === 0) return false;
   if (argv.some(isUnsafeWindowsUncPath)) return false;
   if (argv[0] === "git") return isGitReadOnlyCommand(argv);
+  // 修复原因（上游 4.2.0）：uniq 的第二个位置参数会写文件；未引用的通配符展开后可能多出一个
+  // 位置参数（例如 `uniq *.txt`），本地解析器没有保留引号信息，按保守口径拒绝任何含通配符的调用。
+  if (argv[0] === "uniq" && argv.some((arg) => /[*?[]/u.test(arg))) return false;
 
   const directArgvResult = evaluateDirectReadonlyArgv(argv);
   if (directArgvResult !== undefined) return directArgvResult;
@@ -59,6 +62,11 @@ export function hasKnownBashWriteOption(commandPart: BashCommandInvocation): boo
   if (commandName === "find") return argv.some(isFindWriteOption);
   if (commandName === "tree") return treeArgvHasOutputOption(argv);
   if (commandName === "git") return hasDangerousGitGlobalOption(argv);
+  if (commandName === "uniq")
+    return (
+      argv.some((arg) => /[*?[]/u.test(arg)) ||
+      uniqCommandIsDangerous(commandPart.commandText, argv.slice(1))
+    );
   return false;
 }
 
